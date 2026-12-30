@@ -29,13 +29,30 @@
 }
 
 * { box-sizing: border-box; }
+html {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+html::-webkit-scrollbar { display: none; }
 body { margin: 0; background: var(--bg); color: var(--text); }
 button, input, textarea { font: inherit; }
 button { color: inherit; cursor: pointer; }
 button:focus-visible, input:focus-visible, textarea:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 3px;
 }
-.app-shell { min-height: 100vh; display: flex; flex-direction: column; }
+.app-shell { position: relative; min-height: 100vh; display: flex; flex-direction: column; }
+.corner-image {
+  position: absolute !important;
+  left: 0 !important;
+  bottom: 0 !important;
+  z-index: 5;
+  width: clamp(128px, 20vw, 240px);
+  height: auto;
+  max-height: none;
+  margin: 0 !important;
+  object-fit: contain;
+  pointer-events: none;
+}
 .topbar {
   width: min(100% - 48px, 1040px); margin: auto;
   height: 76px; display: flex; align-items: center;
@@ -127,6 +144,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
 .text-block { white-space: pre-wrap; margin: 0 0 25px; }
 .article-image { max-width: 100%; width: 100%; height: auto; border: 1px solid var(--border); border-radius: 15px; margin: 12px 0 30px; }
 .reader-footer { border-top: 1px solid var(--border); padding-top: 22px; color: var(--muted); margin-top: 65px; }
+.reader-footer { text-align: center; }
 .login-wrap { max-width: 440px; margin: 65px auto 100px; }
 .login-card { border: 1px solid var(--border); background: var(--surface); border-radius: 19px; padding: 32px; margin-top: 25px; }
 .action-icon { width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid var(--border); background: var(--surface2); color: var(--accent); border-radius: 13px; margin-bottom: 26px; }
@@ -938,6 +956,178 @@ hr,
 .blog-empty { margin-top: 20px; }
 .blog-load-more { min-height: 26px; padding: 20px 0; text-align: center; color: var(--muted); font: 10px var(--mono); }
 
+/* Keep the writing editor in the same open article layout as the reader. */
+.editor-page {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 auto 40px !important;
+}
+
+.editor-article {
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    padding: 0 !important;
+}
+
+.editor-title {
+    display: block;
+    width: 100%;
+    height: auto;
+    padding: 0 !important;
+    margin: 0 0 8px;
+    color: var(--text);
+    font-size: clamp(28px, 3.5vw, 40px) !important;
+    line-height: 1.2;
+    letter-spacing: -1.25px;
+    font-weight: 500;
+}
+
+.editor-title::placeholder { color: var(--muted); opacity: .72; }
+
+.editor-slug {
+    padding: 0 0 14px !important;
+    color: var(--muted);
+}
+
+.editor-body {
+    display: block;
+    min-height: 55vh;
+    padding: 0 !important;
+    color: var(--text);
+    font: 14px/2 var(--mono) !important;
+    white-space: pre-wrap;
+    resize: vertical;
+}
+
+.editor-body::placeholder { color: var(--muted); opacity: .65; }
+
+.editor-tools {
+    border: 0 !important;
+    padding: 12px 0 0 !important;
+}
+
+.editor-page .editor-actions {
+    margin-top: 14px;
+}
+
+.editor-title {
+    min-height: 1.2em;
+    overflow: hidden;
+    resize: none;
+}
+
+.editor-body {
+    overflow: hidden;
+    resize: none;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+.editor-title::-webkit-scrollbar,
+.editor-body::-webkit-scrollbar { display: none; }
+
+.selection-tools {
+    position: fixed;
+    z-index: 30;
+    display: flex;
+    gap: 7px;
+    padding: 6px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 24%);
+}
+
+.selection-tools button {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: var(--surface2);
+    color: var(--accent);
+}
+
+.selection-tools button:hover { border-color: var(--accent); }
+.selection-tools-divider {
+    width: 1px;
+    height: 22px;
+    align-self: center;
+    background: var(--border);
+    margin: 0 1px;
+}
+
+.article-link { color: var(--accent); text-decoration-color: currentColor; text-underline-offset: 3px; }
+.article-link:hover { color: var(--accent-strong); }
+
+.code-block {
+    display: table;
+    width: fit-content;
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow-x: hidden;
+    margin: 10px auto;
+    padding: 18px;
+    border: 1px dashed var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    color: #8fca91;
+    font: 12px/1.8 var(--mono);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.code-block code {
+    color: inherit;
+    font: inherit;
+    white-space: inherit;
+    overflow-wrap: anywhere;
+}
+:root[data-theme="light"] .code-block { color: #28743a; }
+
+.editor-body {
+    min-height: 55vh;
+    overflow: visible !important;
+    resize: none;
+    white-space: normal;
+}
+
+.editor-body:empty::before {
+    content: attr(data-placeholder);
+    color: var(--muted);
+    opacity: .65;
+    pointer-events: none;
+}
+
+.editor-body .text-block {
+    margin: 8px 0 12px !important;
+    color: var(--text);
+    font: 14px/1.8 var(--mono) !important;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.reader-body .article-image,
+.editor-body .article-image {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 0 !important;
+    border-radius: 10px;
+}
+
+.reader-body > .text-block:has(+ .article-image),
+.editor-body > .text-block:has(+ .article-image) { margin-bottom: 0 !important; }
+
+.reader-body > .article-image + .text-block,
+.editor-body > .article-image + .text-block { margin-top: 0 !important; }
+
+.editor-body .code-block { color: #8fca91; }
+[contenteditable="true"]:focus-visible { outline: 0; }
+
 /* Match the article reader to the landing page's main content width. */
 .reader {
     width: 100% !important;
@@ -963,6 +1153,9 @@ hr,
 }
 
 @media (max-width: 650px) {
+    .corner-image {
+        display: none;
+    }
     .blogs-page { padding-top: 0; }
     .blogs-heading {
         width: 100%;
