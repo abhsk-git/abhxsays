@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  Plus, Pencil, List, Search, Sun, Moon,
-  ImagePlus, Trash2, Save, X, MoreHorizontal,
+  Pencil, Search, Sun, Moon,
+  ImagePlus, Trash2, Save, X,
   Bold, Underline as UnderlineIcon, Link2, Code2, Highlighter,
   AlignLeft, AlignCenter, AlignRight
 } from "lucide-react";
@@ -36,13 +36,14 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
-  const [blogSearchOpen, setBlogSearchOpen] = useState(false);
+  const [blogSearchOpen, setBlogSearchOpen] = useState(() => window.matchMedia("(min-width: 761px)").matches);
   const [blogSearch, setBlogSearch] = useState("");
   const [visibleBlogCount, setVisibleBlogCount] = useState(6);
   const loadMoreRef = useRef(null);
   const blogSearchInputRef = useRef(null);
   const blogSearchRef = useRef(null);
   const postsRef = useRef(posts);
+  const themeTransitionTimerRef = useRef(null);
 
   const sortedPosts = useMemo(
     () => [...posts].sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0)),
@@ -54,6 +55,59 @@ function App() {
     return sortedPosts.filter(post => (post.title || firstLine(post.content) || "Untitled note").toLowerCase().includes(search));
   }, [blogSearch, sortedPosts]);
   const visibleBlogs = filteredBlogs.slice(0, visibleBlogCount);
+  const desktopSearch = window.matchMedia("(min-width: 761px)").matches;
+
+  const navigateAdmin = (path, nextPage, post = null) => {
+    window.history.pushState({}, "", path);
+    setSelected(post);
+    setPage(nextPage);
+  };
+
+  const resolveAdminPath = async path => {
+    if (path === "/admin") {
+      setSelected(null);
+      setPage("dashboard");
+      return;
+    }
+    if (path === "/admin/posts") {
+      setSelected(null);
+      setPage("list");
+      return;
+    }
+    if (path === "/admin/drafts") {
+      setSelected(null);
+      setPage("drafts");
+      return;
+    }
+    const editorMatch = path.match(/^\/admin\/editor\/([^/]+)$/);
+    if (!editorMatch) {
+      window.history.replaceState({}, "", "/admin");
+      setSelected(null);
+      setPage("dashboard");
+      return;
+    }
+    const slug = decodeURIComponent(editorMatch[1]);
+    if (slug === "new") {
+      setSelected(null);
+      setPage("editor");
+      return;
+    }
+    try {
+      const adminPosts = await api("/api/admin/posts");
+      const post = adminPosts.find(item => item.slug === slug || String(item.id) === slug);
+      if (post) {
+        setSelected(post);
+        setPage("editor");
+      } else {
+        window.history.replaceState({}, "", "/admin/posts");
+        setSelected(null);
+        setPage("list");
+      }
+    } catch (err) {
+      setError(err.message);
+      setPage("login");
+    }
+  };
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -69,10 +123,9 @@ function App() {
     try {
       await api("/api/auth/me");
       setAuthenticated(true);
-      if (window.location.pathname === "/admin") setPage("dashboard");
     } catch {
       setAuthenticated(false);
-      if (window.location.pathname === "/admin") setPage("login");
+      if (window.location.pathname.startsWith("/admin")) setPage("login");
     } finally {
       setLoading(false);
     }
@@ -92,11 +145,17 @@ function App() {
   }, [blogSearch]);
 
   useEffect(() => {
-    if (blogSearchOpen) blogSearchInputRef.current?.focus();
+    if (blogSearchOpen && window.matchMedia("(max-width: 760px)").matches) blogSearchInputRef.current?.focus();
   }, [blogSearchOpen]);
 
   useEffect(() => {
-    if (!blogSearchOpen) return;
+    const syncBlogSearchToViewport = () => setBlogSearchOpen(window.matchMedia("(min-width: 761px)").matches);
+    window.addEventListener("resize", syncBlogSearchToViewport);
+    return () => window.removeEventListener("resize", syncBlogSearchToViewport);
+  }, []);
+
+  useEffect(() => {
+    if (!blogSearchOpen || window.matchMedia("(min-width: 761px)").matches) return;
     const closeOnOutsideClick = event => {
       if (!blogSearchRef.current?.contains(event.target)) setBlogSearchOpen(false);
     };
@@ -121,17 +180,17 @@ function App() {
       if (path === "/blogs") {
         setSelected(null);
         setPage("blogs");
-      } else if (path.startsWith("/blog/")) {
-        const slug = decodeURIComponent(path.slice("/blog/".length));
+      } else if (path.startsWith("/blogs/")) {
+        const slug = decodeURIComponent(path.slice("/blogs/".length));
         const post = currentPosts.find(item => item.slug === slug || String(item.id) === slug);
         if (post) {
           setSelected(post);
           setPage("read");
           window.scrollTo(0, 0);
         }
-      } else if (path === "/admin") {
-        setSelected(null);
-        setPage(authenticated ? "dashboard" : "login");
+      } else if (path.startsWith("/admin")) {
+        if (authenticated) resolveAdminPath(path);
+        else setPage("login");
       } else if (path === "/") {
         setSelected(null);
         window.history.replaceState({}, "", "/blogs");
@@ -146,8 +205,8 @@ function App() {
 
   useEffect(() => {
     const path = window.location.pathname;
-    if (!path.startsWith("/blog/")) return;
-    const slug = decodeURIComponent(path.slice("/blog/".length));
+    if (!path.startsWith("/blogs/")) return;
+    const slug = decodeURIComponent(path.slice("/blogs/".length));
     const post = posts.find(item => item.slug === slug || String(item.id) === slug);
     if (post) {
       setSelected(post);
@@ -174,11 +233,21 @@ function App() {
   const openPost = (post) => {
     setSelected(post);
     setPage("read");
-    window.history.pushState({}, "", `/blog/${post.slug || post.id}`);
+    window.history.pushState({}, "", `/blogs/${post.slug || post.id}`);
     window.scrollTo(0, 0);
   };
 
-  const toggleTheme = () => setTheme(theme === "dark" ? "light" : "dark");
+  const toggleTheme = () => {
+    const nextTheme = theme === "dark" ? "light" : "dark";
+    const root = document.documentElement;
+    root.dataset.theme = nextTheme;
+    root.dataset.themeTransition = "true";
+    setTheme(nextTheme);
+    window.clearTimeout(themeTransitionTimerRef.current);
+    themeTransitionTimerRef.current = window.setTimeout(() => {
+      delete root.dataset.themeTransition;
+    }, 220);
+  };
 
   if (loading) return <div className="loading">abhxsays<span>.</span></div>;
 
@@ -246,11 +315,15 @@ function App() {
                 {blogSearch && <button className="blog-search-clear" aria-label="Clear blog search" onClick={() => setBlogSearch("")}><X size={14}/></button>}
                 <button
                   className="blog-search-toggle"
-                  aria-label={blogSearchOpen ? "Close blog search" : "Search blogs by title"}
+                  aria-label={blogSearchOpen && !desktopSearch ? "Close blog search" : "Search blogs by title"}
                   aria-expanded={blogSearchOpen}
-                  onClick={() => { setBlogSearchOpen(open => !open); if (blogSearchOpen) setBlogSearch(""); }}
+                  onClick={() => {
+                    if (desktopSearch) return;
+                    setBlogSearchOpen(open => !open);
+                    if (blogSearchOpen) setBlogSearch("");
+                  }}
                 >
-                  {blogSearchOpen ? <X size={19}/> : <Search size={19}/>} 
+                  {blogSearchOpen && !desktopSearch ? <X size={19}/> : <Search size={19}/>}
                 </button>
               </div>
             </div>
@@ -284,17 +357,31 @@ function App() {
         {page === "dashboard" && authenticated && (
           <Dashboard
             onLogout={logout}
-            onCreate={() => { setSelected(null); setPage("editor"); }}
-            onEdit={post => { setSelected(post); setPage("editor"); }}
-            onList={() => setPage("list")}
+            onCreate={() => navigateAdmin("/admin/editor/new", "editor")}
+            onDrafts={() => navigateAdmin("/admin/drafts", "drafts")}
+            onList={() => navigateAdmin("/admin/posts", "list")}
           />
         )}
 
         {page === "editor" && authenticated && (
           <Editor
             post={selected}
-            onCancel={() => setPage("dashboard")}
-            onSaved={async () => { await loadPublic(); setPage("dashboard"); }}
+            onCancel={() => navigateAdmin(selected?.published === false ? "/admin/drafts" : "/admin", selected?.published === false ? "drafts" : "dashboard")}
+            onSaved={async published => {
+              await loadPublic();
+              navigateAdmin(published ? "/admin" : "/admin/drafts", published ? "dashboard" : "drafts");
+            }}
+            setError={setError}
+          />
+        )}
+
+        {page === "drafts" && authenticated && (
+          <AdminList
+            draftsOnly
+            query={query}
+            setQuery={setQuery}
+            onEdit={post => navigateAdmin(`/admin/editor/${encodeURIComponent(post.slug || post.id)}`, "editor", post)}
+            onPostsChanged={loadPublic}
             setError={setError}
           />
         )}
@@ -303,7 +390,7 @@ function App() {
           <AdminList
             query={query}
             setQuery={setQuery}
-            onEdit={post => { setSelected(post); setPage("editor"); }}
+            onEdit={post => navigateAdmin(`/admin/editor/${encodeURIComponent(post.slug || post.id)}`, "editor", post)}
             onPostsChanged={loadPublic}
             setError={setError}
           />
@@ -372,16 +459,15 @@ function Login({ onSuccess, setError }) {
   );
 }
 
-function Dashboard({ onLogout, onCreate, onEdit, onList }) {
-  const [recent, setRecent] = useState([]);
+function Dashboard({ onLogout, onCreate, onDrafts, onList }) {
+  const [drafts, setDrafts] = useState([]);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [passwordBusy, setPasswordBusy] = useState(false);
   const [passwordMessage, setPasswordMessage] = useState("");
-  const [showDashboardOptions, setShowDashboardOptions] = useState(false);
   const [showPasswordChange, setShowPasswordChange] = useState(false);
   useEffect(() => {
-    api("/api/admin/posts").then(setRecent).catch(() => {});
+    api("/api/admin/posts?published=false").then(setDrafts).catch(() => {});
   }, []);
 
   const changePassword = async e => {
@@ -409,34 +495,23 @@ function Dashboard({ onLogout, onCreate, onEdit, onList }) {
         <div><h1>Good to see you.</h1><p>Your writing space is ready.</p></div>
       </div>
       <div className="action-grid">
-        <button className="action-card" onClick={onCreate}>
-          <div className="action-icon"><Plus size={23}/></div>
+        <button className="post-card action-card dashboard-action-card" onClick={onCreate}>
           <h2>Add a note</h2><p>Start writing something new.</p>
         </button>
-        <button className="action-card" onClick={() => recent.length ? onEdit(recent[0]) : onList()}>
-          <div className="action-icon"><Pencil size={21}/></div>
-          <h2>Edit a note</h2><p>Continue where you left off.</p>
+        <button className="post-card action-card dashboard-action-card" onClick={onDrafts}>
+          <h2>Drafts</h2><p>{drafts.length ? `${drafts.length} ${drafts.length === 1 ? "draft" : "drafts"} in progress` : "Keep a thought in progress."}</p>
         </button>
-        <button className="action-card" onClick={onList}>
-          <div className="action-icon"><List size={21}/></div>
+        <button className="post-card action-card dashboard-action-card" onClick={onList}>
           <h2>List notes</h2><p>Search and manage your writing.</p>
         </button>
       </div>
-      <button
-        className="dashboard-more"
-        aria-label="More dashboard options"
-        aria-expanded={showDashboardOptions}
-        onClick={() => setShowDashboardOptions(value => !value)}
-      >
-        <MoreHorizontal size={18}/>
-      </button>
-      {showDashboardOptions && (
-        <div className="dashboard-options" role="group" aria-label="Dashboard options">
-          <button className="dashboard-option" title="Change password" aria-label="Change password" onClick={() => setShowPasswordChange(true)}>CP</button>
-          <button className="dashboard-option" title="Log out" aria-label="Log out" onClick={onLogout}>L</button>
-        </div>
-      )}
-      {showPasswordChange && showDashboardOptions && (
+      <div className="dashboard-account-actions">
+        <button className="password-toggle" aria-expanded={showPasswordChange} onClick={() => setShowPasswordChange(open => !open)}>
+          <span>Account</span><strong>{showPasswordChange ? "Close password settings" : "Change password"}</strong>
+        </button>
+        <button className="logout-button" onClick={onLogout}>Log out</button>
+      </div>
+      {showPasswordChange && (
         <form className="password-card" onSubmit={changePassword}>
           <div>
             <h2>Change password</h2>
@@ -521,16 +596,12 @@ function Editor({ post, onCancel, onSaved, setError }) {
     const editor = contentRef.current;
     const range = selectedRangeRef.current;
     if (!editor || !range) return;
-    editor.querySelectorAll("p, div").forEach(block => {
-      if (!block.textContent.trim() && !block.querySelector("img, pre, code")) block.remove();
-    });
     editor.focus();
     const selection = window.getSelection();
     selection.removeAllRanges();
     selection.addRange(range);
     const formattedContent = serializeEditorContent(editor);
     setContent(formattedContent);
-    editor.innerHTML = contentToEditorHtml(formattedContent);
     selectedRangeRef.current = null;
     setSelectionToolbar(null);
   };
@@ -640,19 +711,19 @@ function Editor({ post, onCancel, onSaved, setError }) {
     finally { setUploading(false); e.target.value = ""; }
   };
 
-  const save = async () => {
+  const save = async published => {
     const currentContent = contentRef.current ? serializeEditorContent(contentRef.current) : content;
     setContent(currentContent);
-    if (!currentContent.trim()) { setError("Write something before saving."); return; }
+    if (!currentContent.trim() && !title.trim()) { setError("Add a title or write something before saving a draft."); return; }
     setBusy(true);
     setError("");
     try {
-      const data = { title, slug, content: currentContent, images, published: true };
+      const data = { title, slug, content: currentContent, images, published };
       await api(post ? `/api/admin/posts/${post.id}` : "/api/admin/posts", {
         method: post ? "PUT" : "POST",
         body: JSON.stringify(data)
       });
-      await onSaved();
+      await onSaved(published);
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
   };
@@ -696,7 +767,24 @@ function Editor({ post, onCancel, onSaved, setError }) {
             setSelectionToolbar(null);
             selectedRangeRef.current = null;
           }}
-          onKeyDown={e => { if (e.key === "Escape") { setSelectionToolbar(null); selectedRangeRef.current = null; } }}
+          onKeyDown={e => {
+            if (e.key === "Escape") { setSelectionToolbar(null); selectedRangeRef.current = null; }
+            if (e.key === "Enter" && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) {
+              e.preventDefault();
+              const selection = window.getSelection();
+              if (!selection?.rangeCount) return;
+              const range = selection.getRangeAt(0);
+              if (!e.currentTarget.contains(range.commonAncestorContainer)) return;
+              range.deleteContents();
+              const newline = document.createTextNode("\n");
+              range.insertNode(newline);
+              range.setStartAfter(newline);
+              range.collapse(true);
+              selection.removeAllRanges();
+              selection.addRange(range);
+              setContent(serializeEditorContent(e.currentTarget));
+            }
+          }}
           spellCheck="false"
         />
         <div className="editor-bottom editor-tools">
@@ -709,19 +797,24 @@ function Editor({ post, onCancel, onSaved, setError }) {
       </div>
       <div className="editor-actions">
         <button className="secondary-button" onClick={onCancel}>Cancel</button>
-        <button className="primary-button" onClick={save} disabled={busy || uploading}><Save size={15}/>{busy ? "Saving..." : "Publish note"}</button>
+        <button className="secondary-button" onClick={() => save(false)} disabled={busy || uploading}>{busy ? "Saving..." : "Save draft"}</button>
+        <button className="primary-button" onClick={() => save(true)} disabled={busy || uploading}><Save size={15}/>{busy ? "Saving..." : "Publish note"}</button>
       </div>
     </section>
   );
 }
 
-function AdminList({ query, setQuery, onEdit, onPostsChanged, setError }) {
+function AdminList({ query, setQuery, onEdit, onPostsChanged, setError, draftsOnly = false }) {
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
 
   const refresh = async () => {
     setLoading(true);
-    try { setPosts(await api("/api/admin/posts?q=" + encodeURIComponent(query))); }
+    try {
+      const params = new URLSearchParams({ q: query });
+      if (draftsOnly) params.set("published", "false");
+      setPosts(await api("/api/admin/posts?" + params.toString()));
+    }
     catch (e) { setError(e.message); }
     finally { setLoading(false); }
   };
@@ -741,9 +834,9 @@ function AdminList({ query, setQuery, onEdit, onPostsChanged, setError }) {
 
   return (
     <section className="list-area">
-      <div className="list-heading"><h1>All notes.</h1><p>Find, edit or remove something you've written.</p></div>
-      <div className="search-box"><Search size={17}/><input aria-label="Search notes" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search titles and text..."/>{query && <button aria-label="Clear search" onClick={() => setQuery("")}><X size={15}/></button>}</div>
-      {loading ? <div className="empty-state">Searching...</div> : posts.length === 0 ? <div className="empty-state">No matching notes.</div> : (
+      <div className="list-heading"><h1>{draftsOnly ? "Drafts." : "All notes."}</h1></div>
+      <div className="search-box"><Search size={17}/><input aria-label={draftsOnly ? "Search drafts" : "Search notes"} value={query} onChange={e => setQuery(e.target.value)} placeholder={draftsOnly ? "Search drafts..." : "Search titles and text..."}/>{query && <button aria-label="Clear search" onClick={() => setQuery("")}><X size={15}/></button>}</div>
+      {loading ? <div className="empty-state">Searching...</div> : posts.length === 0 ? <div className="empty-state">{draftsOnly ? "No drafts yet." : "No matching notes."}</div> : (
         <div className="admin-post-list">
           {posts.map(post => (
             <div className="admin-post-row" key={post.id}>
@@ -929,33 +1022,25 @@ function serializeEditorContent(root) {
     }
     return Array.from(node.childNodes).map(serialize).join("");
   };
-  const blocks = Array.from(root.childNodes).map(node => {
-    if (node.nodeType === Node.TEXT_NODE && !(node.nodeValue || "").trim()) return null;
-    let value = serialize(node);
-    const isEmptyLine = node.nodeType === Node.ELEMENT_NODE
-      && ["DIV", "P"].includes(node.tagName)
-      && !node.textContent.trim()
-      && !node.querySelector("img, pre, code, a");
-    if (isEmptyLine) value = "";
-    const isSpecialBlock = /\[\[(?:image:.*?|code(?::(?:left|center|right))?)\]\]/.test(value);
-    return { value, isSpecialBlock };
-  }).filter(block => block !== null);
-  let result = "";
-  blocks.forEach((block, index) => {
-    if (index) {
-      const previous = blocks[index - 1];
-      if (!previous.isSpecialBlock && !block.isSpecialBlock) result += "\n";
-    }
-    result += block.value;
-  });
-  return result;
+  return Array.from(root.childNodes).map(serialize).join("");
 }
 
 function firstLine(text = "") {
-  return text.split("\n").map(x => x.trim()).find(Boolean) || "";
+  return preview(text, 10000).split("\n").map(x => x.trim()).find(Boolean) || "";
 }
 function preview(text = "", limit = 150) {
-  return text.replace(/\[\[image:.*?\]\]/g, "").replace(/\s+/g, " ").trim().slice(0, limit);
+  const plainText = String(text)
+    .replace(/\[\[image:.*?\]\]/g, " ")
+    .replace(/\[\[code(?::(?:left|center|right))?\]\]([\s\S]*?)\[\[\/code\]\]/g, "$1 ")
+    .replace(/\[\[align:(?:left|center|right)\]\]([\s\S]*?)\[\[\/align\]\]/g, "$1 ")
+    .replace(/\[\[(?:bold|underline|highlight):((?:%[\da-f]{2}|[^\]])*)\]\]/gi, (_, value) => {
+      try { return decodeURIComponent(value); } catch { return value; }
+    })
+    .replace(/\[\[link:([^|]*)\|([^\]]*)\]\]/g, (_, _href, label) => {
+      try { return decodeURIComponent(label); } catch { return label; }
+    })
+    .replace(/\[\[\/?(?:code|align)(?::(?:left|center|right))?\]\]/g, " ");
+  return plainText.replace(/\s+/g, " ").trim().slice(0, limit);
 }
 function formatDate(value) {
   if (!value) return "";

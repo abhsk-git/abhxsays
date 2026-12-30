@@ -28,6 +28,16 @@
   --danger: #b74d45;
 }
 
+html[data-theme-transition],
+html[data-theme-transition] *,
+html[data-theme-transition] *::before,
+html[data-theme-transition] *::after {
+  transition-property: color, background-color, border-color, box-shadow, fill, stroke !important;
+  transition-duration: 180ms !important;
+  transition-delay: 0ms !important;
+  transition-timing-function: ease !important;
+}
+
 * { box-sizing: border-box; }
 html {
   scrollbar-width: none;
@@ -112,13 +122,17 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
 .post-card {
   text-align: left; padding: 24px; border: 1px solid var(--border);
   background: var(--surface); border-radius: 17px; min-height: 205px;
-  display: flex; flex-direction: column; transition: border-color .2s, transform .2s;
+  display: flex; flex-direction: column;
+  border-color: var(--accent);
+  transform: translateY(-2px);
+  transition: none;
 }
 .post-card:hover, .action-card:hover { border-color: var(--accent); transform: translateY(-2px); }
 .post-card-top { display: flex; justify-content: space-between; color: var(--muted); }
 .post-card h2 { font-size: 20px; line-height: 1.35; letter-spacing: -.5px; margin: 23px 0 9px; font-weight: 500; }
 .post-card p { font: 12px/1.8 var(--mono); color: var(--muted); margin: 0 0 22px; }
 .read-link { color: var(--accent); margin-top: auto; }
+.post-card .read-link { color: var(--text); letter-spacing: .1em; transform: translateX(3px); transition: none; }
 .post-date, .read-link {
   font-size: 11px;
   line-height: 1.4;
@@ -255,7 +269,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
 .search-box input { border: 0; background: transparent; padding: 14px 0; outline: 0; }
 .search-box button { background: none; border: 0; color: var(--muted); display: flex; }
 .admin-post-list { margin-top: 16px; }
-.admin-post-row { display: flex; align-items: center; justify-content: space-between; gap: 15px; border: 1px solid var(--border); border-radius: 13px; background: var(--surface); padding: 17px; margin-bottom: 9px; }
+.admin-post-row { display: flex; align-items: center; justify-content: space-between; gap: 15px; border: 1px dashed var(--accent); border-radius: 8px; background: var(--surface); padding: 17px; margin-bottom: 9px; }
 .admin-post-main { min-width: 0; flex: 1; text-align: left; border: 0; background: none; display: flex; flex-direction: column; gap: 7px; }
 .admin-post-main strong { font-size: 14px; font-weight: 500; }
 .admin-post-main > span:last-child { color: var(--muted); font: 11px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -828,6 +842,192 @@ hr,
     .login-wrap, .admin-area { margin-top: 18px !important; margin-bottom: 24px !important; }
 }
 
+/* Shared border language for the signed-in writing workspace. */
+.admin-area button,
+.list-area button:not(.admin-post-main),
+.editor-area button {
+    border-style: dashed !important;
+    border-radius: 8px !important;
+}
+
+.admin-area button:not(.logout-button):not(.password-toggle),
+.list-area button:not(.admin-post-main):not(.danger-button),
+.editor-area button:not(.primary-button):not(.danger-button) {
+    border-color: var(--accent) !important;
+}
+
+.admin-area .logout-button,
+.list-area .danger-button {
+    border-color: var(--danger) !important;
+}
+
+.admin-area .action-card,
+.list-area .admin-post-row,
+.editor-area .selection-tools,
+.editor-area .password-card {
+    border-style: dashed;
+    border-radius: 8px;
+}
+
+.admin-area .password-card {
+    border: 1px dashed var(--accent);
+}
+
+.editor-area .upload-button {
+    padding: 8px 11px;
+    border: 1px dashed var(--accent);
+    border-radius: 8px;
+}
+
+/* Admin pages use the same quiet bordered-card language as the writing UI. */
+.login-wrap {
+    width: min(100%, 520px);
+}
+
+.login-card {
+    border-color: var(--border);
+    border-radius: 16px;
+    background: var(--surface);
+    padding: clamp(22px, 4vw, 34px);
+}
+
+.login-card input,
+.password-card input {
+    transition: border-color 160ms ease, background 160ms ease;
+}
+
+.login-card input:hover,
+.password-card input:hover {
+    border-color: color-mix(in srgb, var(--accent) 48%, var(--border));
+}
+
+.login-card input:focus,
+.password-card input:focus {
+    border-color: var(--accent);
+}
+
+.admin-area {
+    width: min(100%, 790px);
+}
+
+.admin-heading {
+    margin-bottom: 18px;
+}
+
+.admin-heading h1 {
+    margin-top: 0;
+}
+
+.dashboard-action-card {
+    display: flex;
+    min-height: 112px;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    border-radius: 8px;
+    padding: 18px 20px;
+    background: var(--surface);
+    border: 1px dashed var(--accent);
+    text-align: left;
+    transform: translateY(-2px);
+    transition: none;
+}
+
+.dashboard-action-card h2 {
+    margin: 0 0 8px;
+    font-size: 18px;
+    line-height: 1.35;
+}
+
+.dashboard-action-card p {
+    margin: 0;
+}
+
+.dashboard-action-card:focus-visible {
+    border-color: var(--accent);
+}
+
+.dashboard-account-actions {
+    display: flex;
+    align-items: stretch;
+    gap: 10px;
+    margin-top: 14px;
+}
+
+.password-toggle {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 7px;
+    min-height: 68px;
+    padding: 13px 16px;
+    border: 1px dashed var(--accent);
+    border-radius: 8px;
+    background: var(--surface2);
+    color: var(--text);
+    text-align: left;
+}
+
+.password-toggle span {
+    color: var(--muted);
+    font-size: 10px;
+}
+
+.password-toggle strong {
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.logout-button {
+    align-self: stretch;
+    padding: 0 18px;
+    border: 1px dashed var(--danger);
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--danger) 8%, var(--surface));
+    color: var(--danger);
+    font-size: 11px;
+}
+
+.dashboard-account-actions,
+.action-grid {
+    align-items: stretch;
+}
+
+.dashboard-account-actions > * {
+    min-width: 0;
+}
+
+.password-card {
+    margin-top: 10px;
+    padding: 20px;
+    border-radius: 14px;
+    background: var(--surface2);
+}
+
+.password-card input {
+    width: 100%;
+}
+
+.list-area .search-box {
+    border: 1px dashed var(--accent);
+    border-radius: 8px;
+    background: var(--surface);
+    box-shadow: 0 5px 0 color-mix(in srgb, var(--accent) 10%, transparent);
+    transition: none;
+}
+
+.list-area .search-box:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 5px 0 color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+@media (max-width: 520px) {
+    .dashboard-account-actions { flex-direction: column; }
+    .logout-button { min-height: 44px; }
+}
+
 /* Blogs archive: one calm, date-ordered reading stream. */
 .blogs-page {
     padding: 0 0 70px;
@@ -917,6 +1117,11 @@ hr,
 .blog-search-clear:hover { color: var(--text); }
 .blog-search.is-open:focus-within { border-color: var(--accent-strong); }
 
+@media (min-width: 761px) {
+    .blog-search.is-open .blog-search-toggle { transform: none; }
+    .blog-search-toggle:hover { color: var(--muted); background: transparent; }
+}
+
 .blog-stream {
     border-top: 0;
 }
@@ -925,12 +1130,12 @@ hr,
     width: 100%;
     min-height: 0;
     padding: 24px;
-    border: 1px dashed var(--border);
+    border: 1px dashed var(--accent);
     border-radius: 8px;
     background: var(--surface);
     box-shadow: none;
     margin: 12px 0 20px !important;
-    transform: none;
+    transform: translateY(-2px);
     animation: blog-row-in 420ms ease both;
 }
 
@@ -992,10 +1197,10 @@ hr,
 
 .editor-body {
     display: block;
-    min-height: 55vh;
+    min-height: 120px;
     padding: 0 !important;
     color: var(--text);
-    font: 14px/2 var(--mono) !important;
+    font: 14px/1.8 var(--mono) !important;
     white-space: pre-wrap;
     resize: vertical;
 }
@@ -1097,10 +1302,10 @@ hr,
 :root[data-theme="light"] .code-block { color: #28743a; }
 
 .editor-body {
-    min-height: 55vh;
+    min-height: 120px;
     overflow: visible !important;
     resize: none;
-    white-space: normal;
+    white-space: pre-wrap !important;
 }
 
 .editor-body:empty::before {
@@ -1154,8 +1359,8 @@ hr,
 }
 
 @keyframes blog-row-in {
-    from { opacity: 0; transform: translateY(8px); }
-    to { opacity: 1; transform: translateY(0); }
+    from { opacity: 0; }
+    to { opacity: 1; }
 }
 
 @media (max-width: 650px) {

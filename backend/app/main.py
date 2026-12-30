@@ -160,7 +160,7 @@ class ChangePasswordInput(BaseModel):
 class PostInput(BaseModel):
     title: str = Field(default="", max_length=200)
     slug: str = Field(default="", max_length=220)
-    content: str = Field(min_length=1, max_length=200000)
+    content: str = Field(default="", max_length=200000)
     images: list[str] = Field(default_factory=list, max_length=50)
     published: bool = True
 
@@ -353,10 +353,13 @@ def public_post(post_id: int, db: Session = Depends(get_db)):
 @app.get("/api/admin/posts")
 def admin_posts(
     q: str = "",
+    published: bool | None = None,
     admin: Admin = Depends(current_admin),
     db: Session = Depends(get_db)
 ):
     stmt = select(Post)
+    if published is not None:
+        stmt = stmt.where(Post.published.is_(published))
     if q.strip():
         term = f"%{q.strip()}%"
         stmt = stmt.where(or_(Post.title.ilike(term), Post.content.ilike(term)))
@@ -371,6 +374,8 @@ def create_post(
     db: Session = Depends(get_db)
 ):
     payload = data.model_dump()
+    if payload["published"] and not payload["content"].strip():
+        raise HTTPException(status_code=400, detail="Write something before publishing.")
     payload["slug"] = slugify(payload["slug"] or payload["title"] or payload["content"])
     if db.scalar(select(Post).where(Post.slug == payload["slug"])):
         raise HTTPException(status_code=409, detail="That slug is already in use")
@@ -393,6 +398,8 @@ def update_post(
         raise HTTPException(status_code=404, detail="Post not found")
     old_uploads = upload_names_from_post(post)
     payload = data.model_dump()
+    if payload["published"] and not payload["content"].strip():
+        raise HTTPException(status_code=400, detail="Write something before publishing.")
     payload["slug"] = slugify(payload["slug"] or payload["title"] or payload["content"])
     duplicate = db.scalar(select(Post).where(Post.slug == payload["slug"], Post.id != post_id))
     if duplicate:
