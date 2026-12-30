@@ -1,0 +1,1014 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&display=swap');
+
+:root {
+  font-family: 'DM Sans', sans-serif;
+  color-scheme: dark;
+  --bg: #101210;
+  --surface: #171a17;
+  --surface2: #1d211d;
+  --border: #2b312b;
+  --text: #e8ebe5;
+  --muted: #929b90;
+  --accent: #a6c99a;
+  --accent-strong: #b9d9ad;
+  --danger: #e28d83;
+  --mono: 'DM Mono', 'Courier New', monospace;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f5f5f0;
+  --surface: #ffffff;
+  --surface2: #f0f1e9;
+  --border: #e0e3d9;
+  --text: #222820;
+  --muted: #778073;
+  --accent: #54794c;
+  --accent-strong: #42683b;
+  --danger: #b74d45;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); }
+button, input, textarea { font: inherit; }
+button { color: inherit; cursor: pointer; }
+button:focus-visible, input:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 3px;
+}
+.app-shell { min-height: 100vh; display: flex; flex-direction: column; }
+.topbar {
+  width: min(100% - 48px, 1040px); margin: auto;
+  height: 76px; display: flex; align-items: center;
+  justify-content: space-between; border-bottom: 1px solid var(--border);
+}
+.wordmark { border: 0; background: none; font-size: 21px; font-weight: 700; letter-spacing: -1px; }
+.wordmark span, .footer > span:first-child span { color: var(--accent); }
+.top-actions { display: flex; align-items: center; gap: 12px; }
+.icon-button {
+  width: 38px; height: 38px; display: inline-flex; align-items: center;
+  justify-content: center; border: 1px solid var(--border);
+  border-radius: 12px; background: var(--surface); color: var(--muted);
+}
+.icon-button:hover, .small-button:hover, .secondary-button:hover { border-color: var(--accent); color: var(--text); }
+.theme-toggle {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  transition: color 180ms ease, transform 360ms cubic-bezier(.2,.8,.2,1);
+}
+.theme-toggle:hover {
+  border-color: transparent;
+  background: transparent;
+  color: var(--accent);
+  transform: rotate(24deg) scale(1.08);
+}
+.date-time {
+  color: var(--muted);
+  font: 10px var(--mono);
+  font-weight: 400;
+  letter-spacing: .04em;
+  white-space: nowrap;
+}
+.small-button {
+  border: 1px solid var(--border); background: var(--surface);
+  border-radius: 12px; padding: 10px 14px; display: flex; gap: 8px;
+  align-items: center; font-size: 12px;
+}
+.main-content { width: min(100% - 48px, 1040px); margin: 0 auto; flex: 1; }
+.hero { padding: 100px 0 78px; max-width: 700px; }
+.eyebrow, .section-heading, .post-date, .editor-meta, .workspace-foot,
+.reader-date, .reader-footer, .footer, .read-link {
+  font-family: var(--mono); font-size: 5px; letter-spacing: 1.1px;
+}
+.eyebrow { color: var(--accent); display: flex; align-items: center; gap: 9px; }
+.status-dot { display: inline-block; width: 7px; height: 7px; background: var(--accent); border-radius: 50%; }
+.hero h1 { font-size: clamp(42px, 7vw, 68px); line-height: 1.08; letter-spacing: -3px; margin: 24px 0 17px; font-weight: 500; }
+.hero p, .admin-heading p, .list-heading p { color: var(--muted); font-size: 14px; line-height: 1.8; }
+.posts-section { padding-bottom: 90px; }
+.section-heading { display: flex; justify-content: space-between; color: var(--muted); border-bottom: 1px solid var(--border); padding-bottom: 16px; }
+.muted { color: var(--muted); }
+.post-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding-top: 18px; }
+.post-card {
+  text-align: left; padding: 24px; border: 1px solid var(--border);
+  background: var(--surface); border-radius: 17px; min-height: 205px;
+  display: flex; flex-direction: column; transition: border-color .2s, transform .2s;
+}
+.post-card:hover, .action-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+.post-card-top { display: flex; justify-content: space-between; color: var(--muted); }
+.post-card h2 { font-size: 20px; line-height: 1.35; letter-spacing: -.5px; margin: 23px 0 9px; font-weight: 500; }
+.post-card p { font: 12px/1.8 var(--mono); color: var(--muted); margin: 0 0 22px; }
+.read-link { color: var(--accent); margin-top: auto; }
+.post-date, .read-link {
+  font-size: 11px;
+  line-height: 1.4;
+  letter-spacing: .06em;
+}
+.read-link { display: inline-block; transition: color 160ms ease, transform 160ms ease, letter-spacing 160ms ease; }
+.post-card:hover .read-link { color: var(--text); letter-spacing: .1em; transform: translateX(3px); }
+.empty-state { border: 1px dashed var(--border); border-radius: 17px; padding: 55px 20px; text-align: center; color: var(--muted); margin-top: 20px; font-size: 13px; }
+.empty-state h3 { color: var(--text); font-size: 17px; font-weight: 500; }
+.empty-mark { font-size: 30px; color: var(--accent); }
+.footer {
+  width: min(100% - 48px, 1040px); margin: 0 auto;
+  border-top: 1px solid var(--border); min-height: 68px;
+  display: flex; align-items: center; justify-content: space-between; color: var(--muted);
+}
+.footer > span:first-child { color: var(--text); font: 700 15px 'DM Sans', sans-serif; letter-spacing: -.5px; }
+.loading { min-height: 100vh; display: grid; place-items: center; font-size: 20px; font-weight: 700; }
+.loading span { color: var(--accent); }
+.reader { max-width: 720px; margin: 65px auto 100px; }
+.reader-date { color: var(--accent); margin-top: 60px; }
+.reader h1 { font-size: clamp(34px, 5vw, 52px); line-height: 1.15; letter-spacing: -2px; font-weight: 500; margin: 18px 0 38px; }
+.reader-body { font: 14px/2 var(--mono); color: var(--text); overflow-wrap: anywhere; }
+.text-block { white-space: pre-wrap; margin: 0 0 25px; }
+.article-image { max-width: 100%; width: 100%; height: auto; border: 1px solid var(--border); border-radius: 15px; margin: 12px 0 30px; }
+.reader-footer { border-top: 1px solid var(--border); padding-top: 22px; color: var(--muted); margin-top: 65px; }
+.login-wrap { max-width: 440px; margin: 65px auto 100px; }
+.login-card { border: 1px solid var(--border); background: var(--surface); border-radius: 19px; padding: 32px; margin-top: 25px; }
+.action-icon { width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid var(--border); background: var(--surface2); color: var(--accent); border-radius: 13px; margin-bottom: 26px; }
+.login-card h1, .admin-heading h1, .list-heading h1 { font-size: 31px; letter-spacing: -1px; font-weight: 500; margin: 0 0 7px; }
+.login-card > p { font-size: 13px; color: var(--muted); margin-bottom: 30px; }
+.login-card form { display: flex; flex-direction: column; gap: 11px; }
+.login-card label { color: var(--muted); font: 10px var(--mono); letter-spacing: 1px; margin-top: 9px; }
+.login-card input, .search-box input, .title-input {
+  background: var(--bg); color: var(--text); border: 1px solid var(--border);
+  border-radius: 11px; padding: 13px 14px; width: 100%; outline: none;
+}
+.login-card input:focus, .search-box:focus-within, .title-input:focus { border-color: var(--accent); }
+.primary-button, .secondary-button {
+  min-height: 42px; padding: 0 17px; border-radius: 11px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+  font-size: 12px; border: 1px solid var(--border);
+}
+.primary-button { background: var(--accent); border-color: var(--accent); color: #101510; font-weight: 600; }
+.primary-button:hover { background: var(--accent-strong); }
+.primary-button:disabled { opacity: .55; cursor: wait; }
+.secondary-button { background: var(--surface); color: var(--muted); }
+.full-button { margin-top: 17px; width: 100%; }
+.admin-area { max-width: 790px; margin: 75px auto 110px; }
+.admin-heading { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 37px; }
+.admin-heading h1 { font-size: 36px; margin-top: 17px; }
+.admin-heading p { margin: 0; }
+.action-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.action-card {
+  position: relative; min-height: 190px; text-align: left; padding: 22px;
+  border: 1px solid var(--border); border-radius: 16px; background: var(--surface);
+  transition: .2s;
+}
+.action-icon { margin-bottom: 23px; width: 40px; height: 40px; }
+.action-card h2 { font-size: 17px; font-weight: 500; margin: 0 0 8px; }
+.action-card p { color: var(--muted); font-size: 11px; line-height: 1.6; margin: 0; }
+.password-card {
+  display: grid;
+  gap: 10px;
+  margin-top: 22px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.dashboard-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 58px;
+  height: 28px;
+  margin: 18px auto 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  transition: color 160ms ease, border-color 160ms ease, background 160ms ease;
+}
+.dashboard-more:hover,
+.dashboard-more[aria-expanded="true"] {
+  border-color: var(--accent);
+  background: var(--surface2);
+  color: var(--accent);
+}
+.dashboard-options {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.dashboard-option {
+  min-width: 34px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font: 10px var(--mono);
+  letter-spacing: .04em;
+  transition: color 160ms ease, border-color 160ms ease, background 160ms ease;
+}
+.dashboard-option:hover {
+  border-color: var(--accent);
+  background: var(--surface2);
+  color: var(--accent);
+}
+.password-card h2 { margin: 0 0 5px; font-size: 16px; font-weight: 500; }
+.password-card p { margin: 0 0 6px; color: var(--muted); font-size: 11px; }
+.password-card input { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 11px; padding: 11px 12px; }
+.password-card button { justify-self: start; }
+.password-message { color: var(--muted); font-size: 11px; }
+.action-arrow { position: absolute; top: 22px; right: 20px; color: var(--muted); }
+.workspace-foot { color: var(--muted); margin-top: 28px; display: flex; gap: 9px; align-items: center; }
+.editor-area, .list-area { max-width: 790px; margin: 28px auto 100px; }
+.editor-card { border: 1px solid var(--border); background: var(--surface); border-radius: 17px; padding: 24px; margin-top: 0; }
+.title-input { font-size: 21px; font-weight: 500; padding: 13px 0; background: transparent; border: 0; border-radius: 0; border-bottom: 1px solid var(--border); }
+.editor-meta { display: flex; justify-content: space-between; color: var(--muted); padding: 19px 0 10px; font-size: 9px; }
+.writing-area { width: 100%; min-height: 360px; resize: vertical; background: transparent; border: 0; outline: none; color: var(--text); font: 13px/2 var(--mono); padding: 12px 0; }
+.writing-area::placeholder { color: var(--muted); opacity: .65; }
+.editor-bottom { border-top: 1px solid var(--border); padding-top: 16px; display: flex; align-items: center; justify-content: space-between; }
+.upload-button { display: inline-flex; align-items: center; gap: 8px; color: var(--accent); font-size: 12px; cursor: pointer; }
+.upload-button input { display: none; }
+.editor-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+.attached-list { color: var(--muted); font: 10px var(--mono); margin-top: 12px; }
+.list-heading { margin: 0 0 30px; }
+.search-box { display: flex; align-items: center; gap: 11px; border: 1px solid var(--border); background: var(--surface); border-radius: 12px; padding: 0 13px; color: var(--muted); }
+.search-box input { border: 0; background: transparent; padding: 14px 0; outline: 0; }
+.search-box button { background: none; border: 0; color: var(--muted); display: flex; }
+.admin-post-list { margin-top: 16px; }
+.admin-post-row { display: flex; align-items: center; justify-content: space-between; gap: 15px; border: 1px solid var(--border); border-radius: 13px; background: var(--surface); padding: 17px; margin-bottom: 9px; }
+.admin-post-main { min-width: 0; flex: 1; text-align: left; border: 0; background: none; display: flex; flex-direction: column; gap: 7px; }
+.admin-post-main strong { font-size: 14px; font-weight: 500; }
+.admin-post-main > span:last-child { color: var(--muted); font: 11px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row-actions { display: flex; gap: 7px; }
+.danger-button:hover { color: var(--danger); border-color: var(--danger); }
+.notice { display: flex; justify-content: space-between; gap: 12px; border: 1px solid var(--border); border-radius: 12px; padding: 12px 15px; margin-top: 20px; font-size: 12px; }
+.notice.error { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 40%, var(--border)); }
+.notice button { border: 0; background: none; color: inherit; display: flex; }
+@media (max-width: 650px) {
+  .topbar, .main-content, .footer { width: min(100% - 32px, 1040px); }
+  .topbar { height: 65px; }
+  .hero { padding: 75px 0 55px; }
+  .hero h1 { letter-spacing: -2px; }
+  .post-list { grid-template-columns: 1fr; }
+  .action-grid { grid-template-columns: 1fr; }
+  .action-card { min-height: 140px; }
+  .admin-area { margin-top: 50px; }
+  .login-card, .editor-card { padding: 20px; }
+  .editor-meta { font-size: 8px; }
+  .reader { margin-top: 40px; }
+  .footer { font-size: 8px; }
+}
+
+/* ==========================================
+   ABHXSAYS - COMPACT INTERFACE IMPROVEMENTS
+   ========================================== */
+
+/* Remove unwanted separator lines */
+hr,
+.separator,
+.divider,
+.section-divider {
+    display: none !important;
+    border: 0 !important;
+}
+
+/* Keep keyboard focus visible without adding layout noise. */
+input:focus,
+textarea:focus,
+select:focus,
+button:focus-visible {
+    outline: 2px solid var(--accent) !important;
+    outline-offset: 3px;
+    box-shadow: none !important;
+}
+
+/* Compact overall layout */
+main {
+    padding-top: 20px !important;
+    padding-bottom: 24px !important;
+}
+
+/* Make homepage use available screen space */
+.hero {
+    min-height: auto !important;
+    padding-top: 24px !important;
+    padding-bottom: 24px !important;
+}
+
+.hero-content,
+.hero-inner {
+    min-height: auto !important;
+    align-items: center !important;
+}
+
+/* Reduce excessive section spacing */
+section {
+    margin-top: 20px !important;
+    margin-bottom: 20px !important;
+}
+
+/* Compact cards */
+.card,
+.post-card,
+.latest-card,
+.dashboard-card {
+    margin-bottom: 12px !important;
+}
+
+/* Compact blog reading page */
+.reader,
+.post-reader,
+.article {
+    padding-top: 16px !important;
+    padding-bottom: 24px !important;
+}
+
+.post-content,
+.article-content {
+    line-height: 1.8;
+}
+
+.post-content p,
+.article-content p {
+    margin-top: 8px !important;
+    margin-bottom: 12px !important;
+}
+
+/* Uploaded images should sit closer to text */
+.post-content img,
+.article-content img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 10px 0 !important;
+    border-radius: 10px;
+}
+
+/* Compact login and dashboard */
+.login-page,
+.dashboard,
+.admin-page {
+    min-height: auto !important;
+    padding-top: 24px !important;
+    padding-bottom: 24px !important;
+}
+
+/* Remove unnecessary page height */
+html,
+body {
+    min-height: 100%;
+}
+
+body {
+    overflow-x: hidden;
+}
+
+/* Better mobile layout */
+@media (max-width: 768px) {
+    main {
+        padding: 14px !important;
+    }
+
+    .hero {
+        padding: 16px !important;
+    }
+
+    .reader,
+    .post-reader,
+    .article {
+        padding: 12px !important;
+    }
+}
+
+
+/* =========================================
+   ABHXSAYS - FRONTEND LAYOUT REFINEMENT
+   ========================================= */
+
+* {
+    box-sizing: border-box;
+}
+
+/* Remove decorative separators, preserve card borders */
+hr,
+.topbar,
+.hero,
+.posts-section,
+.reader {
+    border-bottom: 0 !important;
+}
+
+.topbar::after,
+.hero::after,
+.posts-section::after,
+.reader::after {
+    display: none !important;
+    content: none !important;
+}
+
+/* Main application */
+.app-shell {
+    width: 100%;
+    min-height: 100vh;
+    overflow-x: hidden;
+}
+
+/* Navigation */
+.topbar {
+    padding-top: 14px !important;
+    padding-bottom: 14px !important;
+}
+
+/* Homepage hero */
+.hero {
+    min-height: 0 !important;
+    padding-top: clamp(24px, 4vh, 42px) !important;
+    padding-bottom: clamp(20px, 3vh, 32px) !important;
+    margin-bottom: 0 !important;
+}
+
+/* Homepage content */
+.posts-section {
+    margin-top: 12px !important;
+    padding-top: 12px !important;
+    padding-bottom: 20px !important;
+}
+
+/* Blog cards */
+.post-card {
+    margin-bottom: 12px !important;
+    border-radius: 14px;
+    transition: transform 160ms ease, border-color 160ms ease;
+}
+
+.post-card:hover {
+    transform: translateY(-2px);
+}
+
+/* Blog reader */
+.reader {
+    width: min(100% - 36px, 900px);
+    margin-left: auto !important;
+    margin-right: auto !important;
+    padding-top: 24px !important;
+    padding-bottom: 32px !important;
+}
+
+.reader p {
+    margin-top: 8px !important;
+    margin-bottom: 12px !important;
+    line-height: 1.8;
+}
+
+/* Inline uploaded images */
+.article-image {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    max-height: 720px;
+    height: auto;
+    object-fit: contain;
+    margin: 10px 0 !important;
+    border-radius: 10px;
+}
+
+/* Prevent excessive gaps around article content */
+.reader .article-image + p,
+.reader p + .article-image {
+    margin-top: 10px !important;
+}
+
+/* Login page */
+.login-wrap {
+    min-height: calc(100svh - 72px) !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding-top: 20px !important;
+    padding-bottom: 20px !important;
+}
+
+/* Admin dashboard */
+.admin-area {
+    min-height: calc(100svh - 72px) !important;
+    padding-top: 24px !important;
+    padding-bottom: 24px !important;
+}
+
+/* Three dashboard actions */
+.action-grid {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px !important;
+    align-items: stretch;
+}
+
+.action-grid > * {
+    min-width: 0;
+}
+
+/* Editor and list spacing */
+.editor-area,
+.list-area {
+    padding-top: 16px !important;
+    padding-bottom: 24px !important;
+}
+
+/* Writing area */
+.writing-area {
+    line-height: 1.8;
+}
+
+/* Remove browser's default focus decoration */
+input:focus,
+textarea:focus,
+select:focus {
+    outline: none !important;
+    box-shadow: none !important;
+}
+
+/* Avoid unwanted decorative arrow glyphs */
+a::after,
+button::after {
+    text-decoration: none;
+}
+
+/* Responsive layout */
+@media (max-width: 760px) {
+    .hero {
+        padding-top: 20px !important;
+        padding-bottom: 18px !important;
+    }
+
+    .action-grid {
+        grid-template-columns: 1fr !important;
+    }
+
+    .reader {
+        width: min(100% - 28px, 900px);
+        padding-top: 16px !important;
+    }
+
+    .login-wrap,
+    .admin-area {
+        min-height: auto !important;
+        padding-top: 20px !important;
+        padding-bottom: 20px !important;
+    }
+}
+
+/* Compact desktop viewport */
+@media (min-width: 761px) and (max-height: 850px) {
+    .hero {
+        padding-top: 18px !important;
+        padding-bottom: 16px !important;
+    }
+
+    .posts-section {
+        margin-top: 8px !important;
+        padding-top: 8px !important;
+    }
+
+    .login-wrap,
+    .admin-area {
+        min-height: calc(100svh - 60px) !important;
+        padding-top: 12px !important;
+        padding-bottom: 12px !important;
+    }
+}
+
+
+/* ==========================================
+   ABHXSAYS - MONOSPACE EDITORIAL HOMEPAGE
+   ========================================== */
+
+/* Monospace typography throughout */
+:root,
+body,
+button,
+input,
+textarea,
+select,
+.app-shell,
+.app-shell * {
+    font-family: "DM Mono", "SFMono-Regular", Consolas,
+                 "Liberation Mono", monospace !important;
+}
+
+/* Tagline: compact without forcing horizontal overflow. */
+.hero p {
+    font-size: 11px !important;
+    line-height: 1.5 !important;
+    letter-spacing: 0.025em !important;
+    white-space: normal !important;
+    opacity: 0.68;
+}
+
+/* Hero spacing */
+.hero {
+    padding-top: 24px !important;
+    padding-bottom: 24px !important;
+    min-height: unset !important;
+}
+
+/* Latest blog area */
+.posts-section {
+    width: 100% !important;
+    max-width: none !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+}
+
+/* Make blog preview use full horizontal width */
+.posts-section .post-card {
+    width: 100% !important;
+    max-width: none !important;
+    grid-column: 1 / -1 !important;
+    border: 1px dashed var(--border, #555) !important;
+    border-radius: 8px !important;
+    padding: 24px !important;
+    margin: 12px 0 20px !important;
+    box-shadow: none !important;
+}
+
+/* Latest blog title */
+.post-card h2,
+.post-card h3 {
+    font-size: clamp(19px, 2.2vw, 27px) !important;
+    line-height: 1.4 !important;
+    margin-bottom: 12px !important;
+}
+
+/* Blog preview text */
+.post-card p {
+    display: -webkit-box !important;
+    -webkit-box-orient: vertical !important;
+    -webkit-line-clamp: 2 !important;
+    overflow: hidden !important;
+    line-height: 1.8 !important;
+    margin-bottom: 12px !important;
+}
+
+/* Links inside blog previews */
+.post-card a {
+    font-size: 11px !important;
+    letter-spacing: 0.06em !important;
+    text-decoration: none !important;
+}
+
+/* Dashed border hover */
+.posts-section .post-card:hover {
+    border-color: var(--accent, #a3d9a5) !important;
+    transform: none !important;
+}
+
+/* Keep homepage content compact */
+.posts-section {
+    padding-top: 12px !important;
+}
+
+/* Responsive tagline */
+@media (max-width: 480px) {
+    .hero p {
+        font-size: 9px !important;
+        letter-spacing: -0.035em !important;
+        white-space: normal !important;
+    }
+
+    .posts-section .post-card {
+        padding: 16px !important;
+    }
+}
+
+/* Requested final layout: no decorative separators, compact first viewport. */
+hr,
+.topbar,
+.section-heading,
+.footer,
+.reader-footer,
+.editor-bottom {
+    border-top: 0 !important;
+    border-bottom: 0 !important;
+}
+
+.hero {
+    padding: clamp(18px, 3vh, 30px) 0 clamp(12px, 2vh, 20px) !important;
+    max-width: none;
+}
+
+.hero h1 {
+    font-size: clamp(22px, 4vw, 40px) !important;
+    letter-spacing: -1.5px;
+    margin: 0;
+    white-space: nowrap;
+}
+
+.hero p {
+    margin: 0;
+    white-space: normal;
+    font-size: 10px !important;
+}
+
+.section-heading {
+    padding-bottom: 8px;
+}
+
+.post-list {
+    padding-top: 10px;
+}
+
+.posts-section {
+    padding-bottom: 24px !important;
+}
+
+.browse-posts {
+    border: 0;
+    background: transparent;
+    color: var(--accent);
+    padding: 0;
+    margin-bottom: 12px;
+    font: 12px var(--mono);
+}
+
+.browse-posts:hover {
+    color: var(--text);
+}
+
+.text-button {
+    border: 0;
+    background: transparent;
+    color: var(--accent);
+    padding: 0;
+    font: inherit;
+    letter-spacing: inherit;
+}
+
+.text-button:hover {
+    color: var(--text);
+}
+
+.title-input,
+.slug-input {
+    border: 0 !important;
+    box-shadow: none !important;
+}
+
+.slug-input {
+    display: block;
+    width: 100%;
+    padding: 4px 0 12px;
+    background: transparent;
+    color: var(--muted);
+    font: 10px var(--mono);
+    outline: 0;
+}
+
+.editor-bottom {
+    padding-top: 10px;
+}
+
+.reader {
+    margin-top: 28px !important;
+    margin-bottom: 40px !important;
+}
+
+.reader h1 {
+    margin-bottom: 22px;
+}
+
+.reader-footer {
+    margin-top: 32px;
+    padding-top: 16px;
+    color: var(--muted);
+    font-size: 11px;
+    letter-spacing: .3px;
+}
+
+.article-image {
+    margin: 6px 0 !important;
+}
+
+.login-wrap,
+.admin-area {
+    min-height: auto !important;
+    margin-top: 28px !important;
+    margin-bottom: 40px !important;
+}
+
+.login-card {
+    margin-top: 0;
+}
+
+.blogs-page {
+    padding: 24px 0 40px;
+}
+
+@media (min-width: 761px) and (max-height: 850px) {
+    .hero { padding-top: 16px !important; padding-bottom: 16px !important; }
+    .login-wrap, .admin-area { margin-top: 18px !important; margin-bottom: 24px !important; }
+}
+
+/* Blogs archive: one calm, date-ordered reading stream. */
+.blogs-page {
+    padding: 0 0 70px;
+}
+
+.blogs-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    margin-bottom: 25px;
+}
+
+.blogs-heading h1 {
+    min-width: 0;
+    flex: 1;
+    margin: 0;
+    font-size: clamp(28px, 4vw, 42px);
+    font-weight: 500;
+    letter-spacing: -1.5px;
+}
+
+.blog-search {
+    display: flex;
+    align-items: center;
+    width: 42px;
+    height: 42px;
+    overflow: hidden;
+    border: 1px dashed transparent;
+    border-radius: 8px;
+    background: transparent;
+    transition: width 360ms cubic-bezier(.2,.8,.2,1), border-color 220ms ease, background 220ms ease, box-shadow 220ms ease, padding 360ms ease;
+}
+
+.blog-search:not(.is-open) {
+    border-color: transparent;
+    box-shadow: none;
+}
+
+.blog-search.is-open {
+    width: min(310px, 52vw);
+    padding-left: 16px;
+    border-color: var(--accent);
+    background: var(--surface);
+    box-shadow: 0 5px 0 color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.blog-search input {
+    min-width: 0;
+    flex: 1;
+    border: 0;
+    outline: 0;
+    color: var(--text);
+    background: transparent;
+    font: 11px var(--mono);
+    opacity: 0;
+    transform: translateX(10px);
+    transition: opacity 180ms ease 100ms, transform 280ms ease 100ms;
+}
+
+.blog-search.is-open input {
+    opacity: 1;
+    transform: translateX(0);
+}
+
+.blog-search input::placeholder { color: var(--muted); }
+.blog-search-toggle,
+.blog-search-clear {
+    display: grid;
+    flex: 0 0 auto;
+    place-items: center;
+    border: 0;
+    color: var(--muted);
+    background: transparent;
+}
+
+.blog-search-toggle {
+    width: 40px;
+    height: 40px;
+    border-radius: 6px;
+    transition: color 180ms ease, transform 360ms cubic-bezier(.2,.8,.2,1), background 180ms ease;
+}
+
+.blog-search-toggle:hover { color: var(--accent); background: var(--surface2); }
+.blog-search.is-open .blog-search-toggle { transform: rotate(90deg); }
+.blog-search-clear { width: 24px; height: 30px; }
+.blog-search-clear:hover { color: var(--text); }
+.blog-search.is-open:focus-within { border-color: var(--accent-strong); }
+
+.blog-stream {
+    border-top: 0;
+}
+
+.blog-stream .post-card {
+    width: 100%;
+    min-height: 0;
+    padding: 24px;
+    border: 1px dashed var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    box-shadow: none;
+    margin: 12px 0 20px !important;
+    transform: none;
+    animation: blog-row-in 420ms ease both;
+}
+
+.blog-stream .post-card:hover {
+    border-color: var(--accent);
+    background: var(--surface);
+    transform: translateY(-2px);
+}
+
+.blog-stream .post-card h2 {
+    width: 100%;
+    max-width: none;
+    margin: 12px 0 8px;
+    font-size: clamp(19px, 2.4vw, 27px);
+}
+
+.blog-stream .post-card p {
+    max-width: none;
+    margin-bottom: 18px;
+    -webkit-line-clamp: 4 !important;
+}
+.blog-stream .read-link { font-size: 10px; }
+.blog-empty { margin-top: 20px; }
+.blog-load-more { min-height: 26px; padding: 20px 0; text-align: center; color: var(--muted); font: 10px var(--mono); }
+
+/* Match the article reader to the landing page's main content width. */
+.reader {
+    width: 100% !important;
+    max-width: none !important;
+    margin-top: 0 !important;
+}
+
+.reader h1 {
+    margin-top: 0 !important;
+    font-size: clamp(28px, 3.5vw, 40px) !important;
+    line-height: 1.2;
+    letter-spacing: -1.25px;
+}
+
+.topbar .wordmark {
+    font-family: var(--mono) !important;
+    font-weight: 700;
+}
+
+@keyframes blog-row-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 650px) {
+    .blogs-page { padding-top: 0; }
+    .blogs-heading {
+        width: 100%;
+        margin-left: 0;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 14px 8px;
+        padding: 0;
+    }
+    .blogs-heading h1 {
+        flex: 1 1 calc(100% - 50px);
+        font-size: clamp(25px, 7vw, 34px);
+        letter-spacing: -1.2px;
+    }
+    .blog-search { flex: 0 0 42px; }
+    .blog-search.is-open {
+        flex: 1 0 100%;
+        width: 100%;
+        order: 1;
+    }
+    .blog-stream .post-card {
+        padding: 16px !important;
+        border: 1px dashed var(--border);
+        border-radius: 8px;
+    }
+
+    /* The article reader inherits both the main gutter and mobile main padding.
+       Expand it back to the viewport so article text and media use the full width. */
+    .reader {
+        width: 100% !important;
+        max-width: none !important;
+        margin-top: 4px !important;
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+    }
+    .reader h1 {
+        font-size: clamp(25px, 6vw, 34px) !important;
+    }
+    .reader-body,
+    .reader h1,
+    .reader-date,
+    .reader-footer {
+        max-width: 100%;
+    }
+    .reader .article-image {
+        width: 100%;
+        border-radius: 8px;
+    }
+}

@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+
+__pycache__/
+*.py[cod]
+
+node_modules/
+dist/
+build/
+.vite/
+
+*.log
+VPS_MIGRATION_GUIDE.txt

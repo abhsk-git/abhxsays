@@ -1,0 +1,586 @@
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  Plus, Pencil, List, Search, Sun, Moon,
+  ImagePlus, Trash2, Save, X, MoreHorizontal
+} from "lucide-react";
+import "./style.css";
+
+const API = "";
+const api = async (path, options = {}) => {
+  const response = await fetch(API + path, {
+    credentials: "same-origin",
+    ...options,
+    headers: {
+      ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
+      ...options.headers
+    }
+  });
+  const data = response.status === 204 ? null : await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data?.detail || data?.error || `Request failed (${response.status})`);
+  return data;
+};
+
+function App() {
+  const [theme, setTheme] = useState(localStorage.getItem("abhxsays-theme") || "light");
+  const [page, setPage] = useState(() => {
+    if (window.location.pathname === "/" || window.location.pathname === "/blogs") return "blogs";
+    if (window.location.pathname === "/admin") return "login";
+    return "home";
+  });
+  const [posts, setPosts] = useState([]);
+  const [selected, setSelected] = useState(null);
+  const [authenticated, setAuthenticated] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [query, setQuery] = useState("");
+  const [blogSearchOpen, setBlogSearchOpen] = useState(false);
+  const [blogSearch, setBlogSearch] = useState("");
+  const [visibleBlogCount, setVisibleBlogCount] = useState(6);
+  const loadMoreRef = useRef(null);
+  const blogSearchInputRef = useRef(null);
+  const blogSearchRef = useRef(null);
+  const postsRef = useRef(posts);
+
+  const sortedPosts = useMemo(
+    () => [...posts].sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0)),
+    [posts]
+  );
+  const filteredBlogs = useMemo(() => {
+    const search = blogSearch.trim().toLowerCase();
+    if (!search) return sortedPosts;
+    return sortedPosts.filter(post => (post.title || firstLine(post.content) || "Untitled note").toLowerCase().includes(search));
+  }, [blogSearch, sortedPosts]);
+  const visibleBlogs = filteredBlogs.slice(0, visibleBlogCount);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem("abhxsays-theme", theme);
+  }, [theme]);
+
+  const loadPublic = async () => {
+    try { setPosts(await api("/api/posts")); }
+    catch (e) { setError(e.message); }
+  };
+
+  const checkAuth = async () => {
+    try {
+      await api("/api/auth/me");
+      setAuthenticated(true);
+      if (window.location.pathname === "/admin") setPage("dashboard");
+    } catch {
+      setAuthenticated(false);
+      if (window.location.pathname === "/admin") setPage("login");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadPublic();
+    checkAuth();
+  }, []);
+
+  useEffect(() => {
+    postsRef.current = posts;
+  }, [posts]);
+
+  useEffect(() => {
+    setVisibleBlogCount(6);
+  }, [blogSearch]);
+
+  useEffect(() => {
+    if (blogSearchOpen) blogSearchInputRef.current?.focus();
+  }, [blogSearchOpen]);
+
+  useEffect(() => {
+    if (!blogSearchOpen) return;
+    const closeOnOutsideClick = event => {
+      if (!blogSearchRef.current?.contains(event.target)) setBlogSearchOpen(false);
+    };
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    return () => document.removeEventListener("pointerdown", closeOnOutsideClick);
+  }, [blogSearchOpen]);
+
+  useEffect(() => {
+    if (page !== "blogs" || !loadMoreRef.current || visibleBlogCount >= filteredBlogs.length) return;
+    const observer = new IntersectionObserver(entries => {
+      if (entries[0].isIntersecting) setVisibleBlogCount(count => Math.min(count + 6, filteredBlogs.length));
+    }, { rootMargin: "320px" });
+    observer.observe(loadMoreRef.current);
+    return () => observer.disconnect();
+  }, [page, filteredBlogs.length, visibleBlogCount]);
+
+  useEffect(() => {
+    const syncRoute = () => {
+      const path = window.location.pathname;
+      const currentPosts = postsRef.current;
+
+      if (path === "/blogs") {
+        setSelected(null);
+        setPage("blogs");
+      } else if (path.startsWith("/blog/")) {
+        const slug = decodeURIComponent(path.slice("/blog/".length));
+        const post = currentPosts.find(item => item.slug === slug || String(item.id) === slug);
+        if (post) {
+          setSelected(post);
+          setPage("read");
+          window.scrollTo(0, 0);
+        }
+      } else if (path === "/admin") {
+        setSelected(null);
+        setPage(authenticated ? "dashboard" : "login");
+      } else if (path === "/") {
+        setSelected(null);
+        window.history.replaceState({}, "", "/blogs");
+        setPage("blogs");
+      }
+    };
+
+    syncRoute();
+    window.addEventListener("popstate", syncRoute);
+    return () => window.removeEventListener("popstate", syncRoute);
+  }, [authenticated]);
+
+  useEffect(() => {
+    const path = window.location.pathname;
+    if (!path.startsWith("/blog/")) return;
+    const slug = decodeURIComponent(path.slice("/blog/".length));
+    const post = posts.find(item => item.slug === slug || String(item.id) === slug);
+    if (post) {
+      setSelected(post);
+      setPage("read");
+    }
+  }, [posts]);
+
+  const openAdmin = async () => {
+    setError("");
+    if (authenticated) {
+      setPage("dashboard");
+      return;
+    }
+    setPage("login");
+  };
+
+  const logout = async () => {
+    try { await api("/api/auth/logout", { method: "POST" }); } catch {}
+    setAuthenticated(false);
+    setPage("blogs");
+    window.history.replaceState({}, "", "/blogs");
+  };
+
+  const openPost = (post) => {
+    setSelected(post);
+    setPage("read");
+    window.history.pushState({}, "", `/blog/${post.slug || post.id}`);
+    window.scrollTo(0, 0);
+  };
+
+  const toggleTheme = () => setTheme(theme === "dark" ? "light" : "dark");
+
+  if (loading) return <div className="loading">abhxsays<span>.</span></div>;
+
+  return (
+    <div className="app-shell">
+      <header className="topbar">
+        <button className="wordmark" onClick={() => { setPage("blogs"); setSelected(null); window.history.pushState({}, "", "/blogs"); }}>
+          abhxsays<span>.</span>
+        </button>
+        <div className="top-actions">
+          <DateTimeDisplay />
+          <button className="icon-button theme-toggle" title="Toggle theme" aria-label="Toggle theme" onClick={toggleTheme}>
+            {theme === "dark" ? <Sun size={17}/> : <Moon size={17}/>}
+          </button>
+        </div>
+      </header>
+
+      <main className="main-content">
+        {error && <div className="notice error" role="alert">{error}<button aria-label="Dismiss error" onClick={() => setError("")}><X size={14}/></button></div>}
+
+        {page === "home" && (
+          <>
+            <section className="hero">
+              <h1>just abhx, trying to write something..</h1>
+            </section>
+            <section className="posts-section">
+              <button className="browse-posts" onClick={() => { setPage("blogs"); window.history.pushState({}, "", "/blogs"); }}>browse all writing</button>
+              {posts.length === 0 ? (
+                <div className="empty-state">
+                  <div className="empty-mark">∅</div>
+                  <h3>Nothing here yet.</h3>
+                  <p>New thoughts will find their way here.</p>
+                </div>
+              ) : (
+                <div className="post-list">
+                  {sortedPosts.slice(0, 1).map(post => (
+                    <button className="post-card" key={post.id} onClick={() => openPost(post)}>
+                      <div className="post-card-top">
+                        <span className="post-date">{formatDate(post.created_at)}</span>
+                      </div>
+                      <h2>{post.title || firstLine(post.content) || "Untitled note"}</h2>
+                      <p>{preview(post.content)}</p>
+                      <span className="read-link">READ MORE →</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </section>
+          </>
+        )}
+
+        {page === "blogs" && (
+          <section className="blogs-page">
+            <div className="blogs-heading">
+              <h1>thoughtburner..</h1>
+              <div ref={blogSearchRef} className={`blog-search ${blogSearchOpen ? "is-open" : ""}`}>
+                <input
+                  ref={blogSearchInputRef}
+                  aria-label="Search blogs by title"
+                  placeholder="Search titles..."
+                  value={blogSearch}
+                  onChange={e => setBlogSearch(e.target.value)}
+                  tabIndex={blogSearchOpen ? 0 : -1}
+                />
+                {blogSearch && <button className="blog-search-clear" aria-label="Clear blog search" onClick={() => setBlogSearch("")}><X size={14}/></button>}
+                <button
+                  className="blog-search-toggle"
+                  aria-label={blogSearchOpen ? "Close blog search" : "Search blogs by title"}
+                  aria-expanded={blogSearchOpen}
+                  onClick={() => { setBlogSearchOpen(open => !open); if (blogSearchOpen) setBlogSearch(""); }}
+                >
+                  {blogSearchOpen ? <X size={19}/> : <Search size={19}/>} 
+                </button>
+              </div>
+            </div>
+            <div className="blog-stream">
+              {visibleBlogs.map(post => (
+                <button className="post-card" key={post.id} onClick={() => openPost(post)}>
+                  <div className="post-card-top"><span className="post-date">{formatDate(post.created_at)}</span></div>
+                  <h2>{post.title || firstLine(post.content) || "Untitled note"}</h2>
+                  <p>{preview(post.content, 320)}</p>
+                  <span className="read-link">READ MORE →</span>
+                </button>
+              ))}
+            </div>
+            {filteredBlogs.length === 0 && <div className="empty-state blog-empty">{blogSearch ? "No blogs match that title." : "Nothing here yet."}</div>}
+            <div className="blog-load-more" ref={loadMoreRef} aria-hidden="true">
+              {visibleBlogCount < filteredBlogs.length && <span>Loading more writing...</span>}
+            </div>
+          </section>
+        )}
+
+        {page === "read" && selected && (
+          <article className="reader">
+            <h1>{selected.title || firstLine(selected.content) || "Untitled note"}</h1>
+            <div className="reader-body"><PostContent content={selected.content}/></div>
+            <div className="reader-footer">Written by abhx on {formatWrittenAt(selected.created_at)}</div>
+          </article>
+        )}
+
+        {page === "login" && <Login onSuccess={() => { setAuthenticated(true); setPage("dashboard"); window.history.pushState({}, "", "/admin"); }} setError={setError}/>}
+
+        {page === "dashboard" && authenticated && (
+          <Dashboard
+            onLogout={logout}
+            onCreate={() => { setSelected(null); setPage("editor"); }}
+            onEdit={post => { setSelected(post); setPage("editor"); }}
+            onList={() => setPage("list")}
+          />
+        )}
+
+        {page === "editor" && authenticated && (
+          <Editor
+            post={selected}
+            onCancel={() => setPage("dashboard")}
+            onSaved={async () => { await loadPublic(); setPage("dashboard"); }}
+            setError={setError}
+          />
+        )}
+
+        {page === "list" && authenticated && (
+          <AdminList
+            query={query}
+            setQuery={setQuery}
+            onEdit={post => { setSelected(post); setPage("editor"); }}
+            onPostsChanged={loadPublic}
+            setError={setError}
+          />
+        )}
+      </main>
+
+    </div>
+  );
+}
+
+function DateTimeDisplay() {
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  return (
+    <time className="date-time" dateTime={now.toISOString()}>
+      {now.toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" })}
+      <span aria-hidden="true"> · </span>
+      {now.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hour12: false })}
+    </time>
+  );
+}
+
+function Login({ onSuccess, setError }) {
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const submit = async e => {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await api("/api/auth/login", {
+        method: "POST",
+        body: JSON.stringify({ username, password })
+      });
+      onSuccess();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="login-wrap">
+      <div className="login-card">
+        <h1>Welcome back.</h1>
+        <p>Sign in to manage your writing.</p>
+        <form onSubmit={submit}>
+          <input placeholder="Username" aria-label="Username" value={username} onChange={e => setUsername(e.target.value)} autoComplete="username" required/>
+          <input type="password" placeholder="Password" aria-label="Password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" required/>
+          <button className="primary-button full-button" disabled={busy}>{busy ? "Signing in..." : "Sign in"}</button>
+        </form>
+      </div>
+    </section>
+  );
+}
+
+function Dashboard({ onLogout, onCreate, onEdit, onList }) {
+  const [recent, setRecent] = useState([]);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [passwordBusy, setPasswordBusy] = useState(false);
+  const [passwordMessage, setPasswordMessage] = useState("");
+  const [showDashboardOptions, setShowDashboardOptions] = useState(false);
+  const [showPasswordChange, setShowPasswordChange] = useState(false);
+  useEffect(() => {
+    api("/api/admin/posts").then(setRecent).catch(() => {});
+  }, []);
+
+  const changePassword = async e => {
+    e.preventDefault();
+    setPasswordBusy(true);
+    setPasswordMessage("");
+    try {
+      await api("/api/auth/password", {
+        method: "POST",
+        body: JSON.stringify({ current_password: currentPassword, new_password: newPassword })
+      });
+      setCurrentPassword("");
+      setNewPassword("");
+      setPasswordMessage("Password updated.");
+    } catch (e) {
+      setPasswordMessage(e.message);
+    } finally {
+      setPasswordBusy(false);
+    }
+  };
+
+  return (
+    <section className="admin-area">
+      <div className="admin-heading">
+        <div><h1>Good to see you.</h1><p>Your writing space is ready.</p></div>
+      </div>
+      <div className="action-grid">
+        <button className="action-card" onClick={onCreate}>
+          <div className="action-icon"><Plus size={23}/></div>
+          <h2>Add a note</h2><p>Start writing something new.</p>
+        </button>
+        <button className="action-card" onClick={() => recent.length ? onEdit(recent[0]) : onList()}>
+          <div className="action-icon"><Pencil size={21}/></div>
+          <h2>Edit a note</h2><p>Continue where you left off.</p>
+        </button>
+        <button className="action-card" onClick={onList}>
+          <div className="action-icon"><List size={21}/></div>
+          <h2>List notes</h2><p>Search and manage your writing.</p>
+        </button>
+      </div>
+      <button
+        className="dashboard-more"
+        aria-label="More dashboard options"
+        aria-expanded={showDashboardOptions}
+        onClick={() => setShowDashboardOptions(value => !value)}
+      >
+        <MoreHorizontal size={18}/>
+      </button>
+      {showDashboardOptions && (
+        <div className="dashboard-options" role="group" aria-label="Dashboard options">
+          <button className="dashboard-option" title="Change password" aria-label="Change password" onClick={() => setShowPasswordChange(true)}>CP</button>
+          <button className="dashboard-option" title="Log out" aria-label="Log out" onClick={onLogout}>L</button>
+        </div>
+      )}
+      {showPasswordChange && showDashboardOptions && (
+        <form className="password-card" onSubmit={changePassword}>
+          <div>
+            <h2>Change password</h2>
+            <p>Use at least 12 characters for a stronger account.</p>
+          </div>
+          <input type="password" aria-label="Current password" placeholder="Current password" value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} autoComplete="current-password" required/>
+          <input type="password" aria-label="New password" placeholder="New password" value={newPassword} onChange={e => setNewPassword(e.target.value)} autoComplete="new-password" minLength="12" required/>
+          <button className="secondary-button" disabled={passwordBusy}>{passwordBusy ? "Updating..." : "Update password"}</button>
+          {passwordMessage && <span className="password-message" role="status">{passwordMessage}</span>}
+        </form>
+      )}
+    </section>
+  );
+}
+
+function Editor({ post, onCancel, onSaved, setError }) {
+  const [title, setTitle] = useState(post?.title || "");
+  const [slug, setSlug] = useState(post?.slug || "");
+  const [content, setContent] = useState(post?.content || "");
+  const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [images, setImages] = useState(post?.images || []);
+
+  const upload = async e => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    setError("");
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const result = await api("/api/admin/uploads", { method: "POST", body: form });
+      const marker = `\n\n[[image:${result.url}]]\n\n`;
+      setContent(old => old + marker);
+      setImages(old => [...old, result.url]);
+    } catch (err) { setError(err.message); }
+    finally { setUploading(false); e.target.value = ""; }
+  };
+
+  const save = async () => {
+    if (!content.trim()) { setError("Write something before saving."); return; }
+    setBusy(true);
+    setError("");
+    try {
+      const data = { title, slug, content, images, published: true };
+      await api(post ? `/api/admin/posts/${post.id}` : "/api/admin/posts", {
+        method: post ? "PUT" : "POST",
+        body: JSON.stringify(data)
+      });
+      await onSaved();
+    } catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  };
+
+  return (
+    <section className="editor-area">
+      <div className="editor-card">
+        <input className="title-input" placeholder="A title, if you need one..." value={title} onChange={e => setTitle(e.target.value)}/>
+        <input className="slug-input" placeholder="slug-for-your-blog" value={slug} onChange={e => setSlug(e.target.value)}/>
+        <textarea className="writing-area" placeholder={"Start with a thought...\n\nWrite freely. No formatting toolbar. Just words."} value={content} onChange={e => setContent(e.target.value)} spellCheck="false"/>
+        <div className="editor-bottom">
+          <label className="upload-button">
+            <ImagePlus size={16}/> {uploading ? "Uploading..." : "Attach image"}
+            <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={upload} disabled={uploading}/>
+          </label>
+        </div>
+        {images.length > 0 && <div className="attached-list">{images.length} image(s) attached</div>}
+      </div>
+      <div className="editor-actions">
+        <button className="secondary-button" onClick={onCancel}>Cancel</button>
+        <button className="primary-button" onClick={save} disabled={busy || uploading}><Save size={15}/>{busy ? "Saving..." : "Publish note"}</button>
+      </div>
+    </section>
+  );
+}
+
+function AdminList({ query, setQuery, onEdit, onPostsChanged, setError }) {
+  const [posts, setPosts] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  const refresh = async () => {
+    setLoading(true);
+    try { setPosts(await api("/api/admin/posts?q=" + encodeURIComponent(query))); }
+    catch (e) { setError(e.message); }
+    finally { setLoading(false); }
+  };
+
+  useEffect(() => {
+    const timer = setTimeout(refresh, 250);
+    return () => clearTimeout(timer);
+  }, [query]);
+
+  const remove = async post => {
+    if (!window.confirm("Delete this note permanently?")) return;
+    try {
+      await api(`/api/admin/posts/${post.id}`, { method: "DELETE" });
+      await Promise.all([refresh(), onPostsChanged()]);
+    } catch (e) { setError(e.message); }
+  };
+
+  return (
+    <section className="list-area">
+      <div className="list-heading"><h1>All notes.</h1><p>Find, edit or remove something you've written.</p></div>
+      <div className="search-box"><Search size={17}/><input aria-label="Search notes" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search titles and text..."/>{query && <button aria-label="Clear search" onClick={() => setQuery("")}><X size={15}/></button>}</div>
+      {loading ? <div className="empty-state">Searching...</div> : posts.length === 0 ? <div className="empty-state">No matching notes.</div> : (
+        <div className="admin-post-list">
+          {posts.map(post => (
+            <div className="admin-post-row" key={post.id}>
+              <button className="admin-post-main" onClick={() => onEdit(post)}>
+                <span className="post-date">{formatDate(post.updated_at)}</span>
+                <strong>{post.title || firstLine(post.content) || "Untitled note"}</strong>
+                <span>{preview(post.content)}</span>
+              </button>
+              <div className="row-actions">
+                <button className="icon-button" title="Edit" aria-label={`Edit ${post.title || "note"}`} onClick={() => onEdit(post)}><Pencil size={15}/></button>
+                <button className="icon-button danger-button" title="Delete" aria-label={`Delete ${post.title || "note"}`} onClick={() => remove(post)}><Trash2 size={15}/></button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function PostContent({ content }) {
+  const parts = (content || "").split(/(\[\[image:.*?\]\])/g);
+  return parts.map((part, index) => {
+    const match = part.match(/^\[\[image:(.*?)\]\]$/);
+    if (match) return <img className="article-image" key={index} src={match[1]} alt="Attached to note" loading="lazy"/>;
+    return part ? <p className="text-block" key={index}>{part}</p> : null;
+  });
+}
+
+function firstLine(text = "") {
+  return text.split("\n").map(x => x.trim()).find(Boolean) || "";
+}
+function preview(text = "", limit = 150) {
+  return text.replace(/\[\[image:.*?\]\]/g, "").replace(/\s+/g, " ").trim().slice(0, limit);
+}
+function formatDate(value) {
+  if (!value) return "";
+  return new Date(value).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+}
+function formatWrittenAt(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  const datePart = date.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+  const timePart = date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+  return `${datePart} ${timePart}`;
+}
+
+createRoot(document.getElementById("root")).render(<App/>);
