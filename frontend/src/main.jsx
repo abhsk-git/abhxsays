@@ -274,7 +274,7 @@ function App() {
         {page === "read" && selected && (
           <article className="reader">
             <h1>{selected.title || firstLine(selected.content) || "Untitled note"}</h1>
-            <div className="reader-body"><PostContent content={selected.content}/></div>
+            <div className="reader-body blog-content"><PostContent content={selected.content}/></div>
             <div className="reader-footer">Written by abhx on {formatWrittenAt(selected.created_at)}</div>
           </article>
         )}
@@ -683,7 +683,7 @@ function Editor({ post, onCancel, onSaved, setError }) {
         )}
         <div
           ref={contentRef}
-          className="writing-area editor-body"
+          className="writing-area editor-body blog-content"
           aria-label="Blog content"
           data-placeholder="Start with a thought... Write freely."
           contentEditable
@@ -774,9 +774,7 @@ function PostContent({ content }) {
     const alignMatch = part.match(/^\[\[align:(left|center|right)\]\]([\s\S]*?)\[\[\/align\]\]$/);
     if (alignMatch) return <p className="text-block" key={index} style={{ textAlign: alignMatch[1] }}>{renderInlineContent(alignMatch[2], `align-${index}`)}</p>;
     if (!part) return null;
-    return part.split(/\n{2,}/).filter(paragraph => paragraph.trim()).map((paragraph, paragraphIndex) => (
-      <p className="text-block" key={`${index}-${paragraphIndex}`}>{renderInlineContent(paragraph, `text-${index}-${paragraphIndex}`)}</p>
-    ));
+    return <p className="text-block" key={index}>{renderInlineContent(part, `text-${index}`)}</p>;
   });
 }
 
@@ -864,9 +862,7 @@ function contentToEditorHtml(content) {
     const align = part.match(/^\[\[align:(left|center|right)\]\]([\s\S]*?)\[\[\/align\]\]$/);
     if (align) return `<p class="text-block" style="text-align:${align[1]}">${inlineContentToHtml(align[2])}</p>`;
     if (!part) return "";
-    return part.split(/\n{2,}/).filter(paragraph => paragraph.trim()).map(paragraph => (
-      `<p class="text-block">${inlineContentToHtml(paragraph)}</p>`
-    )).join("");
+    return `<p class="text-block">${inlineContentToHtml(part)}</p>`;
   }).join("");
 }
 
@@ -940,15 +936,15 @@ function serializeEditorContent(root) {
       && ["DIV", "P"].includes(node.tagName)
       && !node.textContent.trim()
       && !node.querySelector("img, pre, code, a");
-    if (isEmptyLine) return null;
+    if (isEmptyLine) value = "";
     const isSpecialBlock = /\[\[(?:image:.*?|code(?::(?:left|center|right))?)\]\]/.test(value);
-    return { value, isSpecialBlock, isEmptyLine };
-  }).filter(Boolean);
+    return { value, isSpecialBlock };
+  }).filter(block => block !== null);
   let result = "";
   blocks.forEach((block, index) => {
     if (index) {
       const previous = blocks[index - 1];
-      if (!previous.isSpecialBlock && !block.isSpecialBlock && !previous.isEmptyLine && !block.isEmptyLine) result += "\n\n";
+      if (!previous.isSpecialBlock && !block.isSpecialBlock) result += "\n";
     }
     result += block.value;
   });
