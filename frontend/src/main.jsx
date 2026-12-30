@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import {
   Plus, Pencil, List, Search, Sun, Moon,
   ImagePlus, Trash2, Save, X, MoreHorizontal,
-  Bold, Underline as UnderlineIcon, Link2, Code2,
+  Bold, Underline as UnderlineIcon, Link2, Code2, Highlighter,
   AlignLeft, AlignCenter, AlignRight
 } from "lucide-react";
 import "./style.css";
@@ -493,17 +493,37 @@ function Editor({ post, onCancel, onSaved, setError }) {
     }
     selectedRangeRef.current = range.cloneRange();
     const bounds = range.getBoundingClientRect();
-    const width = 276;
+    const width = Math.min(340, window.innerWidth - 16);
     setSelectionToolbar({
       left: Math.max(8, Math.min(bounds.left + bounds.width / 2 - width / 2, window.innerWidth - width - 8)),
       top: bounds.top > 54 ? bounds.top - 48 : bounds.bottom + 10
     });
   };
 
+  useEffect(() => {
+    let frame = 0;
+    const updateFromDocumentSelection = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(captureSelection);
+    };
+    document.addEventListener("selectionchange", updateFromDocumentSelection);
+    window.addEventListener("mouseup", updateFromDocumentSelection);
+    window.addEventListener("touchend", updateFromDocumentSelection);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener("selectionchange", updateFromDocumentSelection);
+      window.removeEventListener("mouseup", updateFromDocumentSelection);
+      window.removeEventListener("touchend", updateFromDocumentSelection);
+    };
+  }, []);
+
   const finishFormat = () => {
     const editor = contentRef.current;
     const range = selectedRangeRef.current;
     if (!editor || !range) return;
+    editor.querySelectorAll("p, div").forEach(block => {
+      if (!block.textContent.trim() && !block.querySelector("img, pre, code")) block.remove();
+    });
     editor.focus();
     const selection = window.getSelection();
     selection.removeAllRanges();
@@ -518,6 +538,13 @@ function Editor({ post, onCancel, onSaved, setError }) {
   const addLink = () => {
     const range = selectedRangeRef.current;
     if (!range) return;
+    const closestLink = node => (node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement)?.closest("a.article-link") || null;
+    const startLink = closestLink(range.startContainer);
+    if (startLink && startLink === closestLink(range.endContainer)) {
+      startLink.replaceWith(...startLink.childNodes);
+      finishFormat();
+      return;
+    }
     const url = window.prompt("Website address", "https://");
     if (!url?.trim()) return;
     const link = document.createElement("a");
@@ -534,12 +561,27 @@ function Editor({ post, onCancel, onSaved, setError }) {
   const addCodeBlock = () => {
     const range = selectedRangeRef.current;
     if (!range) return;
+    const editor = contentRef.current;
+    const selectedCodeBlocks = Array.from(editor.querySelectorAll("pre.code-block")).filter(block => {
+      try { return range.intersectsNode(block); } catch { return false; }
+    });
+    if (selectedCodeBlocks.length) {
+      selectedCodeBlocks.forEach(block => block.replaceWith(...block.childNodes));
+      finishFormat();
+      return;
+    }
     const selectedText = range.toString();
     const pre = document.createElement("pre");
     pre.className = "code-block";
     const code = document.createElement("code");
     code.textContent = selectedText;
     pre.append(code);
+    const parentBlock = range.startContainer.nodeType === Node.ELEMENT_NODE
+      ? range.startContainer.closest(".text-block, p, div")
+      : range.startContainer.parentElement?.closest(".text-block, p, div");
+    if (["left", "center", "right"].includes(parentBlock?.style.textAlign)) {
+      pre.style.textAlign = parentBlock.style.textAlign;
+    }
     range.deleteContents();
     range.insertNode(pre);
     finishFormat();
@@ -548,9 +590,25 @@ function Editor({ post, onCancel, onSaved, setError }) {
   const wrapSelection = tagName => {
     const range = selectedRangeRef.current;
     if (!range) return;
-    const wrapper = document.createElement(tagName);
-    wrapper.append(range.extractContents());
-    range.insertNode(wrapper);
+    const closestFormat = node => {
+      const element = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+      return element?.closest(tagName) || null;
+    };
+    const startFormat = closestFormat(range.startContainer);
+    const endFormat = closestFormat(range.endContainer);
+    if (startFormat && startFormat === endFormat) {
+      startFormat.replaceWith(...startFormat.childNodes);
+    } else {
+      const fragment = range.extractContents();
+      fragment.querySelectorAll(tagName).forEach(existing => {
+        while (existing.firstChild) existing.parentNode.insertBefore(existing.firstChild, existing);
+        existing.remove();
+      });
+      const wrapper = document.createElement(tagName);
+      if (tagName === "mark") wrapper.className = "text-highlight";
+      wrapper.append(fragment);
+      range.insertNode(wrapper);
+    }
     finishFormat();
   };
 
@@ -561,7 +619,8 @@ function Editor({ post, onCancel, onSaved, setError }) {
     const blocks = Array.from(editor.querySelectorAll(".text-block, .code-block")).filter(block => {
       try { return range.intersectsNode(block); } catch { return false; }
     });
-    blocks.forEach(block => { block.style.textAlign = alignment; });
+    const reset = blocks.length > 0 && blocks.every(block => block.style.textAlign === alignment);
+    blocks.forEach(block => { block.style.textAlign = reset ? "" : alignment; });
     finishFormat();
   };
 
@@ -611,10 +670,11 @@ function Editor({ post, onCancel, onSaved, setError }) {
             style={{ left: selectionToolbar.left, top: selectionToolbar.top }}
             onMouseDown={e => e.preventDefault()}
           >
-            <button type="button" title="Bold" aria-label="Bold" onClick={() => wrapSelection("strong")}><Bold size={16}/></button>
-            <button type="button" title="Underline" aria-label="Underline" onClick={() => wrapSelection("u")}><UnderlineIcon size={16}/></button>
-            <button type="button" title="Add link" aria-label="Add link" onClick={addLink}><Link2 size={16}/></button>
-            <button type="button" title="Code block" aria-label="Code block" onClick={addCodeBlock}><Code2 size={16}/></button>
+            <button type="button" title="Bold (toggle)" aria-label="Bold (toggle)" onClick={() => wrapSelection("strong")}><Bold size={16}/></button>
+            <button type="button" title="Underline (toggle)" aria-label="Underline (toggle)" onClick={() => wrapSelection("u")}><UnderlineIcon size={16}/></button>
+            <button className="highlight-tool" type="button" title="Highlight text (toggle)" aria-label="Highlight text (toggle)" onClick={() => wrapSelection("mark")}><Highlighter size={16}/></button>
+            <button type="button" title="Link (toggle)" aria-label="Link (toggle)" onClick={addLink}><Link2 size={16}/></button>
+            <button type="button" title="Code block (toggle)" aria-label="Code block (toggle)" onClick={addCodeBlock}><Code2 size={16}/></button>
             <span className="selection-tools-divider" aria-hidden="true" />
             <button type="button" title="Align left" aria-label="Align left" onClick={() => alignSelection("left")}><AlignLeft size={16}/></button>
             <button type="button" title="Align center" aria-label="Align center" onClick={() => alignSelection("center")}><AlignCenter size={16}/></button>
@@ -631,7 +691,11 @@ function Editor({ post, onCancel, onSaved, setError }) {
           onInput={e => setContent(serializeEditorContent(e.currentTarget))}
           onMouseUp={captureSelection}
           onKeyUp={captureSelection}
-          onBlur={() => { setSelectionToolbar(null); selectedRangeRef.current = null; }}
+          onBlur={e => {
+            if (e.relatedTarget?.closest?.(".selection-tools")) return;
+            setSelectionToolbar(null);
+            selectedRangeRef.current = null;
+          }}
           onKeyDown={e => { if (e.key === "Escape") { setSelectionToolbar(null); selectedRangeRef.current = null; } }}
           spellCheck="false"
         />
@@ -701,21 +765,23 @@ function AdminList({ query, setQuery, onEdit, onPostsChanged, setError }) {
 }
 
 function PostContent({ content }) {
-  const parts = (content || "").split(/(\[\[image:.*?\]\]|\[\[code(?::(?:left|center|right))?\]\][\s\S]*?\[\[\/code\]\]|\[\[align:(?:left|center|right)\]\][\s\S]*?\[\[\/align\]\])/g);
+  const parts = normalizeCodeContent(content || "").split(/(\[\[image:.*?\]\]|\[\[code(?::(?:left|center|right))?\]\][\s\S]*?\[\[\/code\]\]|\[\[align:(?:left|center|right)\]\][\s\S]*?\[\[\/align\]\])/g);
   return parts.map((part, index) => {
     const imageMatch = part.match(/^\[\[image:(.*?)\]\]$/);
     if (imageMatch) return <img className="article-image" key={index} src={imageMatch[1]} alt="Attached to note" loading="lazy"/>;
     const codeMatch = part.match(/^\[\[code(?::(left|center|right))?\]\]([\s\S]*?)\[\[\/code\]\]$/);
-    if (codeMatch) return <pre className="code-block" key={index} style={codeMatch[1] ? { textAlign: codeMatch[1] } : undefined}><code>{renderInlineContent(codeMatch[2].replace(/^\n|\n$/g, ""), `code-${index}`)}</code></pre>;
+    if (codeMatch) return <pre className="code-block" key={index} style={codeMatch[1] ? { textAlign: codeMatch[1] } : undefined}><code>{renderInlineContent(codeMatch[2].replace(/^\n+|\n+$/g, ""), `code-${index}`)}</code></pre>;
     const alignMatch = part.match(/^\[\[align:(left|center|right)\]\]([\s\S]*?)\[\[\/align\]\]$/);
     if (alignMatch) return <p className="text-block" key={index} style={{ textAlign: alignMatch[1] }}>{renderInlineContent(alignMatch[2], `align-${index}`)}</p>;
     if (!part) return null;
-    return <p className="text-block" key={index}>{renderInlineContent(part, `text-${index}`)}</p>;
+    return part.split(/\n{2,}/).filter(paragraph => paragraph.trim()).map((paragraph, paragraphIndex) => (
+      <p className="text-block" key={`${index}-${paragraphIndex}`}>{renderInlineContent(paragraph, `text-${index}-${paragraphIndex}`)}</p>
+    ));
   });
 }
 
 function renderInlineContent(value, keyPrefix) {
-  const pieces = value.split(/(\[\[(?:link|bold|underline):.*?\]\])/g);
+  const pieces = value.split(/(\[\[(?:link|bold|underline|highlight):.*?\]\])/g);
   return pieces.map((piece, index) => {
     const key = `${keyPrefix}-${index}`;
     const link = piece.match(/^\[\[link:(.*?)\|(.*?)\]\]$/);
@@ -739,6 +805,12 @@ function renderInlineContent(value, keyPrefix) {
       try { text = decodeURIComponent(underline[1]); } catch {}
       return <u key={key}>{renderInlineContent(text, key)}</u>;
     }
+    const highlight = piece.match(/^\[\[highlight:(.*?)\]\]$/);
+    if (highlight) {
+      let text = "";
+      try { text = decodeURIComponent(highlight[1]); } catch {}
+      return <mark className="text-highlight" key={key}>{renderInlineContent(text, key)}</mark>;
+    }
     return piece;
   });
 }
@@ -749,22 +821,57 @@ function escapeHtml(value) {
   })[character]);
 }
 
+function normalizeCodeContent(value) {
+  value = value.replace(/\[\[(?:bold|underline):(.*?)\]\]/g, (marker, encoded) => {
+    try {
+      const decoded = decodeURIComponent(encoded);
+      return /\[\[code(?::(?:left|center|right))?\]\]/.test(decoded) ? decoded : marker;
+    } catch {
+      return marker;
+    }
+  });
+  value = value.replace(/\[\[align:(left|center|right)\]\]([\s\S]*?)\[\[\/align\]\]/g, (marker, alignment, body) => {
+    if (!/\[\[code(?::(?:left|center|right))?\]\]/.test(body)) return marker;
+    return body.replace(/\[\[code\]\]/g, `[[code:${alignment}]]`);
+  });
+  const tokens = /\[\[code(?::(?:left|center|right))?\]\]|\[\[\/code\]\]/g;
+  let depth = 0;
+  let cursor = 0;
+  let result = "";
+  let match;
+  while ((match = tokens.exec(value))) {
+    result += value.slice(cursor, match.index);
+    const opening = match[0] !== "[[/code]]";
+    if (opening) {
+      if (!depth) result += match[0];
+      depth += 1;
+    } else if (depth) {
+      depth -= 1;
+      if (!depth) result += match[0];
+    } else result += match[0];
+    cursor = tokens.lastIndex;
+  }
+  return result + value.slice(cursor);
+}
+
 function contentToEditorHtml(content) {
-  const parts = (content || "").split(/(\[\[image:.*?\]\]|\[\[code(?::(?:left|center|right))?\]\][\s\S]*?\[\[\/code\]\]|\[\[align:(?:left|center|right)\]\][\s\S]*?\[\[\/align\]\])/g);
+  const parts = normalizeCodeContent(content || "").split(/(\[\[image:.*?\]\]|\[\[code(?::(?:left|center|right))?\]\][\s\S]*?\[\[\/code\]\]|\[\[align:(?:left|center|right)\]\][\s\S]*?\[\[\/align\]\])/g);
   return parts.map(part => {
     const image = part.match(/^\[\[image:(.*?)\]\]$/);
     if (image) return `<img class="article-image" src="${escapeHtml(image[1])}" alt="Attached to note">`;
     const code = part.match(/^\[\[code(?::(left|center|right))?\]\]([\s\S]*?)\[\[\/code\]\]$/);
-    if (code) return `<pre class="code-block"${code[1] ? ` style="text-align:${code[1]}"` : ""}><code>${inlineContentToHtml(code[2].replace(/^\n|\n$/g, ""))}</code></pre>`;
+    if (code) return `<pre class="code-block"${code[1] ? ` style="text-align:${code[1]}"` : ""}><code>${inlineContentToHtml(code[2].replace(/^\n+|\n+$/g, ""))}</code></pre>`;
     const align = part.match(/^\[\[align:(left|center|right)\]\]([\s\S]*?)\[\[\/align\]\]$/);
     if (align) return `<p class="text-block" style="text-align:${align[1]}">${inlineContentToHtml(align[2])}</p>`;
     if (!part) return "";
-    return `<p class="text-block">${inlineContentToHtml(part)}</p>`;
+    return part.split(/\n{2,}/).filter(paragraph => paragraph.trim()).map(paragraph => (
+      `<p class="text-block">${inlineContentToHtml(paragraph)}</p>`
+    )).join("");
   }).join("");
 }
 
 function inlineContentToHtml(value) {
-  return value.split(/(\[\[(?:link|bold|underline):.*?\]\])/g).map(piece => {
+  return value.split(/(\[\[(?:link|bold|underline|highlight):.*?\]\])/g).map(piece => {
     const link = piece.match(/^\[\[link:(.*?)\|(.*?)\]\]$/);
     if (link) {
       let href = "#";
@@ -786,6 +893,12 @@ function inlineContentToHtml(value) {
       try { text = decodeURIComponent(underline[1]); } catch {}
       return `<u>${inlineContentToHtml(text)}</u>`;
     }
+    const highlight = piece.match(/^\[\[highlight:(.*?)\]\]$/);
+    if (highlight) {
+      let text = "";
+      try { text = decodeURIComponent(highlight[1]); } catch {}
+      return `<mark class="text-highlight">${inlineContentToHtml(text)}</mark>`;
+    }
     return escapeHtml(piece);
   }).join("");
 }
@@ -802,27 +915,35 @@ function serializeEditorContent(root) {
       const codeContent = Array.from(node.childNodes).map(serialize).join("");
       return `[[code${alignment}]]\n${codeContent}\n[[/code]]`;
     }
+    if (["STRONG", "B", "U", "A", "MARK"].includes(tag) && node.querySelector("pre.code-block")) {
+      return Array.from(node.childNodes).map(serialize).join("");
+    }
     if (tag === "STRONG" || tag === "B") return `[[bold:${encodeURIComponent(Array.from(node.childNodes).map(serialize).join(""))}]]`;
     if (tag === "U") return `[[underline:${encodeURIComponent(Array.from(node.childNodes).map(serialize).join(""))}]]`;
+    if (tag === "MARK" && node.classList.contains("text-highlight")) return `[[highlight:${encodeURIComponent(Array.from(node.childNodes).map(serialize).join(""))}]]`;
     if (tag === "A" && node.classList.contains("article-link")) {
       return `[[link:${encodeURIComponent(node.getAttribute("href") || "#")}|${encodeURIComponent(node.textContent || "Link")}]]`;
     }
     if (tag === "P" && ["left", "center", "right"].includes(node.style.textAlign)) {
+      if (node.querySelector("pre.code-block")) {
+        return Array.from(node.childNodes).map(serialize).join("");
+      }
       const alignedText = Array.from(node.childNodes).map(serialize).join("");
       return `[[align:${node.style.textAlign}]]${alignedText}[[/align]]`;
     }
     return Array.from(node.childNodes).map(serialize).join("");
   };
   const blocks = Array.from(root.childNodes).map(node => {
+    if (node.nodeType === Node.TEXT_NODE && !(node.nodeValue || "").trim()) return null;
     let value = serialize(node);
     const isEmptyLine = node.nodeType === Node.ELEMENT_NODE
       && ["DIV", "P"].includes(node.tagName)
-      && !node.textContent
-      && !node.querySelector("img, pre, a, strong, u");
-    if (isEmptyLine && !value) value = "\n";
+      && !node.textContent.trim()
+      && !node.querySelector("img, pre, code, a");
+    if (isEmptyLine) return null;
     const isSpecialBlock = /\[\[(?:image:.*?|code(?::(?:left|center|right))?)\]\]/.test(value);
     return { value, isSpecialBlock, isEmptyLine };
-  });
+  }).filter(Boolean);
   let result = "";
   blocks.forEach((block, index) => {
     if (index) {
